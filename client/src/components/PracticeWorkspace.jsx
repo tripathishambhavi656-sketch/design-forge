@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import EvaluationReport from './EvaluationReport';
-import { apiUrl } from '../services/api';
+import { apiUrl, getApiHeaders } from '../services/api';
 
 const difficultyColors = {
   EASY: 'badge-easy',
@@ -64,7 +64,9 @@ export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack 
     setEvaluationResult(null);
     setSubmissionError(null);
 
-    fetch(apiUrl(`/api/attempts/${currentAttemptId}`))
+    fetch(apiUrl(`/api/attempts/${currentAttemptId}`), {
+      headers: getApiHeaders()
+    })
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load attempt (${res.status})`);
         return res.json();
@@ -94,7 +96,9 @@ export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack 
                 submission: json.submission || { content: json.data.draftContent || {} }
               });
             } else {
-              fetch(apiUrl(`/api/attempts/${currentAttemptId}/evaluation`))
+              fetch(apiUrl(`/api/attempts/${currentAttemptId}/evaluation`), {
+                headers: getApiHeaders()
+              })
                 .then((evalRes) => evalRes.json())
                 .then((evalJson) => {
                   if (evalJson.success && evalJson.data) {
@@ -134,7 +138,7 @@ export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack 
     try {
       const res = await fetch(apiUrl(`/api/attempts/${currentAttemptId}/draft`), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getApiHeaders(),
         body: JSON.stringify({ draftContent })
       });
 
@@ -176,7 +180,7 @@ export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack 
 
       const res = await fetch(apiUrl(`/api/attempts/${currentAttemptId}/submit`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getApiHeaders(),
         body: JSON.stringify({ content: draftContent })
       });
 
@@ -205,10 +209,7 @@ export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack 
     try {
       const res = await fetch(apiUrl(`/api/problems/${problem.id}/attempts`), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-learner-id': attempt?.learnerId || 'guest_learner'
-        },
+        headers: getApiHeaders(),
         body: JSON.stringify({ forceNew: true })
       });
 

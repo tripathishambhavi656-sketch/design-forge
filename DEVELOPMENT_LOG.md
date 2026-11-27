@@ -384,3 +384,56 @@ This log records project milestones, architecture decisions, and version control
 ### Commit Reference
 - Commit: `aa0b52f` (`feat: complete engineering hardening, security isolation and production acceptance`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-28] — Targeted Bug Fix: Practice History & MySQL Persistence Across Process Restarts
+
+### Objectives
+- Diagnose and repair practice history persistence across server restarts.
+- Ensure all attempts, solution drafts, submissions, evaluations, and rubric feedbacks durably persist in MySQL when connected.
+- Eliminate in-memory loss upon process restarts while maintaining an explicit in-memory fallback when MySQL is unreachable.
+- Maintain monotonic attempt numbering (`attempt_number` 1, 2, 3...) per learner and problem without overwriting historical attempts.
+- Ensure cross-learner tenant isolation boundaries remain strictly enforced.
+- Add an automated 10-step regression test verifying complete restart survival against live MySQL.
+
+### Root Cause Diagnosis
+1. **Unconfigured Runtime Environment & Missing Database**: MySQL service was active on `127.0.0.1:3306` with user `root` / password `Cute@123`, but `dotenv.config()` only checked `process.cwd()` without looking into `server/.env`. Connecting without password failed, forcing the backend into in-memory fallback where data disappeared on process exit.
+2. **Schema Column Width Truncation (`VARCHAR(36)` vs `VARCHAR(64)`)**: Primary and foreign key columns were defined as `VARCHAR(36)`. Generated IDs used domain prefixes (e.g., `att-` + 36-char UUID = 40 chars; `sub-` + 36-char UUID = 40 chars; `eval-` + timestamp = 41 chars), causing MySQL to reject inserts with `Data too long for column 'id' at row 1` and triggering silent in-memory fallback.
+3. **Incomplete Service Queries & In-Memory Coupling**:
+   - `attemptService.saveDraft`: Omitted `draft_content` from the SQL update query.
+   - `attemptService.findActiveAttempt` and `countLearnerAttempts`: Only inspected the in-memory `attemptsStore` Map; on restart, memory was empty, causing `findActiveAttempt` to miss active drafts and resetting attempt counts to 0.
+4. **Transient Client Learner Identity**: The React frontend did not store a persistent learner identifier across browser sessions, causing requests to fall back to generic guest identity without cross-session continuity.
+
+### Key Architectural Fixes
+1. **Dynamic Environment Loading & Database Initialization (`server/src/database/db.js`)**:
+   - Updated `dotenv.config()` paths to resolve `server/.env` and root `.env` across any working directory.
+   - Added `ensureDatabaseInitialized()` which connects to the MySQL server, creates the `design_forge` database if missing, and executes `schema.sql` and `seed.sql` idempotently.
+2. **Schema Expansion (`server/database/schema.sql`)**:
+   - Widened all `id`, `problem_id`, `attempt_id`, `submission_id`, and `evaluation_id` columns from `VARCHAR(36)` to `VARCHAR(64)` to cleanly store prefixed UUIDs and timestamped identifiers.
+3. **Persistence Alignment in Domain Services (`attemptService.js` & `submissionService.js`)**:
+   - `createAttempt`: Added foreign key safeguard verifying problem existence in MySQL, and persisted initial `draft_content`.
+   - `saveDraft`: Persisted `draft_content` via `UPDATE attempts SET status = ?, draft_content = ?, updated_at = ? WHERE id = ?`.
+   - `findActiveAttempt`: Updated to query MySQL for in-progress attempts when not cached in memory.
+   - `countLearnerAttempts`: Queries `SELECT MAX(attempt_number) FROM attempts` in MySQL to ensure monotonic incrementation across process restarts.
+   - `submitAttempt`: Enhanced post-restart idempotency check by querying MySQL for existing completed evaluations if memory cache is clear.
+4. **Persistent Client Identity (`client/src/services/api.js`, `ProblemDetails.jsx`, `PracticeWorkspace.jsx`)**:
+   - Added `getLearnerId()` and `getApiHeaders()` in `api.js` using `localStorage` to preserve learner identity across browser sessions.
+   - Updated all attempt, draft, submit, and history API calls to send `x-learner-id` headers.
+5. **Comprehensive Automated Verification (`server/tests/persistenceRestart.test.js`)**:
+   - Created a 10-step regression test:
+     1. Verifies MySQL connection is active.
+     2. Starts attempt for unique learner.
+     3. Saves draft content to MySQL.
+     4. Submits solution and evaluates.
+     5. Verifies attempt and evaluation in history.
+     6. Wipes all in-memory cache stores (`attemptsStore.clear()`, `submissionsStore.clear()`, `evaluationsStore.clear()`).
+     7. Verifies attempt history and attempt details survive restart with intact draft and evaluation.
+     8. Starts a retry attempt and verifies `attemptNumber` increments to 2 without overwriting attempt 1.
+     9. Confirms history contains both attempts ordered chronologically DESC.
+     10. Confirms cross-learner boundary isolation (unauthorized learner receives HTTP 403 and sees empty history).
+
+### Verification
+- **Automated Tests**: All 67 tests across 10 test suites passed (100% pass rate in 1.02s).
+- **Client Build**: Vite production client built with 0 errors in 530ms.
+- **Git Hygiene**: Verified `.env` and connection credentials remain untracked and strictly excluded by `.gitignore`.

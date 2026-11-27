@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { apiUrl } from '../services/api';
+import { apiUrl, getApiHeaders } from '../services/api';
 
 const difficultyColors = {
   EASY: 'badge-easy',
@@ -53,7 +53,9 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
 
   const loadAttemptHistory = (problemId) => {
     setLoadingAttempts(true);
-    fetch(apiUrl(`/api/problems/${problemId}/attempts`))
+    fetch(apiUrl(`/api/problems/${problemId}/attempts`), {
+      headers: getApiHeaders()
+    })
       .then((res) => res.json())
       .then((json) => {
         if (json.success && Array.isArray(json.data)) {
@@ -75,7 +77,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
     try {
       const res = await fetch(apiUrl(`/api/problems/${problem.id}/attempts`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getApiHeaders(),
         body: JSON.stringify({ forceNew })
       });
 

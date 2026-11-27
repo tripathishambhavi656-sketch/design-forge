@@ -1,11 +1,19 @@
-const { describe, it } = require('node:test');
+const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../src/index');
+const { getPool } = require('../src/database/db');
 
 describe('Attempt History, Review & Retry API', () => {
-  const learnerId = 'history-test-user';
+  const learnerId = `history-test-user-${Date.now()}`;
   let firstAttemptId = null;
   let secondAttemptId = null;
+
+  after(async () => {
+    try {
+      const pool = getPool();
+      if (pool) await pool.end();
+    } catch (e) {}
+  });
 
   const validDesign = {
     requirementsUnderstanding: 'Multilevel parking lot with car, van, and motorcycle spots.',

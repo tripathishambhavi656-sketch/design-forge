@@ -77,15 +77,38 @@ class AttemptService {
       const dbHealth = await testDbConnection();
       if (dbHealth.isConnected) {
         const pool = getPool();
+        // Ensure problem exists in MySQL to satisfy foreign key constraint
+        const [probRows] = await pool.query('SELECT id FROM problems WHERE id = ? LIMIT 1', [newAttempt.problemId]);
+        if (!probRows || probRows.length === 0) {
+          await pool.execute(
+            `INSERT INTO problems (id, slug, title, description, difficulty, category, requirements, constraints, evaluation_rubrics, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              problem.id,
+              problem.slug,
+              problem.title,
+              problem.description,
+              problem.difficulty,
+              problem.category,
+              JSON.stringify(problem.requirements || []),
+              JSON.stringify(problem.constraints || []),
+              JSON.stringify(problem.evaluationRubrics || []),
+              problem.createdAt || new Date(),
+              problem.updatedAt || new Date()
+            ]
+          );
+        }
+
         await pool.execute(
-          `INSERT INTO attempts (id, problem_id, learner_id, attempt_number, status, started_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO attempts (id, problem_id, learner_id, attempt_number, status, draft_content, started_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             newAttempt.id,
             newAttempt.problemId,
             newAttempt.learnerId,
             newAttempt.attemptNumber,
             newAttempt.status,
+            JSON.stringify(newAttempt.draftContent),
             newAttempt.startedAt,
             newAttempt.createdAt,
             newAttempt.updatedAt
@@ -273,8 +296,8 @@ class AttemptService {
       if (dbHealth.isConnected) {
         const pool = getPool();
         await pool.execute(
-          `UPDATE attempts SET status = ?, updated_at = ? WHERE id = ?`,
-          [attempt.status, attempt.updatedAt, attempt.id]
+          `UPDATE attempts SET status = ?, draft_content = ?, updated_at = ? WHERE id = ?`,
+          [attempt.status, JSON.stringify(attempt.draftContent), attempt.updatedAt, attempt.id]
         );
       }
     } catch (err) {
@@ -289,6 +312,7 @@ class AttemptService {
 
   /**
    * Finds an active attempt (STARTED or IN_PROGRESS) for a learner on a problem.
+   * Checks in-memory store first, falls back to MySQL on process restart.
    * @param {string} problemId
    * @param {string} learnerId
    * @returns {Promise<Attempt|null>}
@@ -303,23 +327,79 @@ class AttemptService {
         return attempt;
       }
     }
+
+    // Check MySQL if not found in active in-memory store
+    try {
+      const dbHealth = await testDbConnection();
+      if (dbHealth.isConnected) {
+        const pool = getPool();
+        const [rows] = await pool.query(
+          `SELECT * FROM attempts 
+           WHERE problem_id = ? AND learner_id = ? AND status IN ('STARTED', 'IN_PROGRESS')
+           ORDER BY attempt_number DESC LIMIT 1`,
+          [problemId, learnerId]
+        );
+        if (rows && rows.length > 0) {
+          const row = rows[0];
+          const att = new Attempt({
+            id: row.id,
+            problemId: row.problem_id,
+            learnerId: row.learner_id,
+            attemptNumber: row.attempt_number,
+            status: row.status,
+            draftContent:
+              typeof row.draft_content === 'string'
+                ? JSON.parse(row.draft_content)
+                : row.draft_content || {},
+            startedAt: row.started_at,
+            completedAt: row.completed_at,
+            createdAt: row.created_at,
+            updatedAt: row.updated_at
+          });
+          this.attemptsStore.set(att.id, att);
+          return att;
+        }
+      }
+    } catch (err) {
+      console.warn('MySQL lookup failed in findActiveAttempt:', err.message);
+    }
+
     return null;
   }
 
   /**
    * Counts total attempts created by a learner on a problem.
+   * Merges in-memory count and MySQL records to ensure attempt numbers strictly increment across restarts.
    * @param {string} problemId
    * @param {string} learnerId
    * @returns {Promise<number>}
    */
   async countLearnerAttempts(problemId, learnerId) {
-    let count = 0;
+    let maxNum = 0;
     for (const attempt of this.attemptsStore.values()) {
       if (attempt.problemId === problemId && attempt.learnerId === learnerId) {
-        count++;
+        if (attempt.attemptNumber > maxNum) maxNum = attempt.attemptNumber;
       }
     }
-    return count;
+
+    try {
+      const dbHealth = await testDbConnection();
+      if (dbHealth.isConnected) {
+        const pool = getPool();
+        const [rows] = await pool.query(
+          `SELECT MAX(attempt_number) AS max_num FROM attempts WHERE problem_id = ? AND learner_id = ?`,
+          [problemId, learnerId]
+        );
+        if (rows && rows.length > 0 && rows[0].max_num !== null) {
+          const dbMax = Number(rows[0].max_num);
+          if (dbMax > maxNum) maxNum = dbMax;
+        }
+      }
+    } catch (err) {
+      console.warn('MySQL lookup failed in countLearnerAttempts:', err.message);
+    }
+
+    return maxNum;
   }
 }
 

@@ -42,16 +42,14 @@ class SubmissionService {
     }
 
     // Idempotency check: if already evaluated/completed, return existing result
-    const existingEvaluation = this.evaluationsStore.get(attemptId);
+    const existingEvaluation = this.evaluationsStore.get(attemptId) || await this.getEvaluationByAttemptId(attemptId);
     if (existingEvaluation && existingEvaluation.status === EvaluationStatus.COMPLETED) {
-      const existingSubmission = Array.from(this.submissionsStore.values()).find(
-        (s) => s.attemptId === attemptId
-      );
+      const existingSubmission = await this.getSubmissionByAttemptId(attemptId);
       return {
         isDuplicate: true,
         attempt: attempt.toJSON(),
-        submission: existingSubmission ? existingSubmission.toJSON() : null,
-        evaluation: existingEvaluation.toJSON()
+        submission: existingSubmission ? (existingSubmission.toJSON ? existingSubmission.toJSON() : existingSubmission) : null,
+        evaluation: existingEvaluation.toJSON ? existingEvaluation.toJSON() : existingEvaluation
       };
     }
 

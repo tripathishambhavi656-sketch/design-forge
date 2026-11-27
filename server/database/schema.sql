@@ -14,7 +14,7 @@ USE design_forge;
 -- Stores curated Low-Level Design (LLD) practice problems
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS problems (
-  id VARCHAR(36) PRIMARY KEY,
+  id VARCHAR(64) PRIMARY KEY,
   slug VARCHAR(100) NOT NULL UNIQUE,
   title VARCHAR(255) NOT NULL,
   description TEXT NOT NULL,
@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS problems (
 -- Tracks a learner's progression and attempt lifecycle for a specific problem
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS attempts (
-  id VARCHAR(36) PRIMARY KEY,
-  problem_id VARCHAR(36) NOT NULL,
+  id VARCHAR(64) PRIMARY KEY,
+  problem_id VARCHAR(64) NOT NULL,
   learner_id VARCHAR(100) NOT NULL,
   attempt_number INT NOT NULL DEFAULT 1,
   status ENUM('STARTED', 'IN_PROGRESS', 'SUBMITTED', 'EVALUATING', 'COMPLETED', 'ABANDONED') NOT NULL DEFAULT 'STARTED',
@@ -54,8 +54,8 @@ CREATE TABLE IF NOT EXISTS attempts (
 -- Stores candidate design submissions (supports text design, extensible for diagrams & code)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS submissions (
-  id VARCHAR(36) PRIMARY KEY,
-  attempt_id VARCHAR(36) NOT NULL,
+  id VARCHAR(64) PRIMARY KEY,
+  attempt_id VARCHAR(64) NOT NULL,
   format_type VARCHAR(50) NOT NULL DEFAULT 'TEXT_DESIGN',
   content JSON NOT NULL,
   submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -69,9 +69,9 @@ CREATE TABLE IF NOT EXISTS submissions (
 -- Stores overall evaluation status, score, and summary
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS evaluations (
-  id VARCHAR(36) PRIMARY KEY,
-  attempt_id VARCHAR(36) NOT NULL,
-  submission_id VARCHAR(36) NOT NULL,
+  id VARCHAR(64) PRIMARY KEY,
+  attempt_id VARCHAR(64) NOT NULL,
+  submission_id VARCHAR(64) NOT NULL,
   evaluator_type ENUM('DETERMINISTIC', 'AI_GEMINI', 'HYBRID') NOT NULL DEFAULT 'HYBRID',
   status ENUM('PENDING', 'EVALUATING', 'COMPLETED', 'FAILED') NOT NULL DEFAULT 'PENDING',
   overall_score DECIMAL(5,2) NULL,
@@ -89,8 +89,8 @@ CREATE TABLE IF NOT EXISTS evaluations (
 -- Detailed rubric-dimensional feedback with concrete evidence and actionable guidance
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS evaluation_feedbacks (
-  id VARCHAR(36) PRIMARY KEY,
-  evaluation_id VARCHAR(36) NOT NULL,
+  id VARCHAR(64) PRIMARY KEY,
+  evaluation_id VARCHAR(64) NOT NULL,
   criterion VARCHAR(100) NOT NULL,
   score DECIMAL(5,2) NOT NULL,
   evidence TEXT NOT NULL,

@@ -1,9 +1,18 @@
-const { describe, it } = require('node:test');
+const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../src/index');
+const { getPool } = require('../src/database/db');
 
 describe('Submission & Explainable Evaluation Pipeline', () => {
+  const evalLearnerId = `eval-test-user-${Date.now()}`;
   let attemptId = null;
+
+  after(async () => {
+    try {
+      const pool = getPool();
+      if (pool) await pool.end();
+    } catch (e) {}
+  });
 
   const validDesign = {
     requirementsUnderstanding: 'The system must support automated spot allocation, dynamic pricing based on spot type, and multiple vehicle categories (cars, vans, electric cars). Scope covers a single multi-floor facility.',
@@ -19,7 +28,7 @@ describe('Submission & Explainable Evaluation Pipeline', () => {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/api/problems/parking-lot-system/attempts`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-learner-id': 'eval-test-user' },
+        headers: { 'Content-Type': 'application/json', 'x-learner-id': evalLearnerId },
         body: JSON.stringify({})
       });
 

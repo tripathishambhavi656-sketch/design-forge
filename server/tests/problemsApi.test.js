@@ -1,9 +1,16 @@
-const { describe, it } = require('node:test');
+const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const problemService = require('../src/services/problemService');
+const { getPool } = require('../src/database/db');
 const app = require('../src/index');
 
 describe('Problem Catalog Service & API', () => {
+  after(async () => {
+    try {
+      const pool = getPool();
+      if (pool) await pool.end();
+    } catch (e) {}
+  });
   it('should return all available problems from problemService', async () => {
     const problems = await problemService.getAllProblems();
     assert.ok(Array.isArray(problems));

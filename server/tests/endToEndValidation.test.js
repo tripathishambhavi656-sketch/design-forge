@@ -21,6 +21,11 @@ describe('Design Forge End-to-End User Journey & Reliability Validation', () => 
     await new Promise((resolve) => {
       server.close(resolve);
     });
+    try {
+      const { getPool } = require('../src/database/db');
+      const pool = getPool();
+      if (pool) await pool.end();
+    } catch (e) {}
   });
 
   const uniqueLearnerId = `e2e-learner-${Date.now()}`;
