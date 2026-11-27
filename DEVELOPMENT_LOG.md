@@ -60,5 +60,48 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md` (updated for Milestone 02)
 
 ### Commit Reference
-- Commit: `f8682a6` (`feat: establish Design Forge application skeleton`)
-- Remote Push: Local Git initialized (no remote configured)
+- Commit: `f8682a6` (`feat: establish Design Forge application skeleton`), `8efdbca` (`docs: record Milestone 02 commit reference in development log`)
+- Remote Push: Connected to GitHub remote `origin` (`https://github.com/tripathishambhavi656-sketch/design-forge.git`), upstream tracking configured.
+
+---
+
+## [2026-11-27] — Milestone 03: Core Domain & Database Foundation
+
+### Objectives
+- Establish clean, encapsulated domain entities for Design Forge (`Problem`, `Attempt`, `Submission`, `Evaluation`, `EvaluationFeedback`).
+- Implement state machine transition validation for attempt lifecycles (`STARTED` -> `IN_PROGRESS` -> `SUBMITTED` -> `EVALUATING` -> `COMPLETED`).
+- Implement deterministic validation for text-based design submissions (requirements, classes, interfaces, reasoning).
+- Provide extensible interfaces (`ISubmissionValidator`, `IEvaluator`) to support future diagram/code submissions and diverse evaluation strategies.
+- Design relational MySQL schema (`problems`, `attempts`, `submissions`, `evaluations`, `evaluation_feedbacks`) with foreign keys, cascade rules, and indexes.
+- Provide curated seed data for classic LLD problems (Parking Lot, Elevator System, Vending Machine).
+- Implement resilient MySQL connection pool with non-blocking offline fallback in `/api/health`.
+- Write and verify focused unit tests covering domain entity invariants, state transitions, validation, and end-to-end entity relationships.
+
+### Architecture Decisions
+1. **Domain Isolation**: Core domain logic lives in pure JavaScript objects independent of database and web framework concerns.
+2. **Deterministic Submission Guard**: Enforced presence of four critical LLD design components before evaluation is permitted.
+3. **Attempt State Machine**: Guarded state transitions prevent illegal jumps or modifications to terminal (`COMPLETED`, `ABANDONED`) attempts.
+4. **Resilient DB Health**: Server boots and operates smoothly whether MySQL is actively reachable or offline, reporting connection status transparently.
+
+### Artifacts Created or Updated
+- `server/src/domain/Problem.js`
+- `server/src/domain/Attempt.js`
+- `server/src/domain/Submission.js`
+- `server/src/domain/Evaluation.js`
+- `server/src/domain/EvaluationFeedback.js`
+- `server/src/domain/interfaces/ISubmissionValidator.js`
+- `server/src/domain/interfaces/IEvaluator.js`
+- `server/src/domain/index.js`
+- `server/src/database/db.js`
+- `server/database/schema.sql`
+- `server/database/seed.sql`
+- `server/tests/problem.test.js`
+- `server/tests/attempt.test.js`
+- `server/tests/submission.test.js`
+- `server/tests/evaluation.test.js`
+- `server/src/index.js` (integrated DB status probe into health check)
+- `package.json` & `server/package.json` (test scripts added)
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`

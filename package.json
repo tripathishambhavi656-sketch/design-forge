@@ -7,6 +7,7 @@
     "server": "npm.cmd --prefix server run dev",
     "client": "npm.cmd --prefix client run dev",
     "start": "npm.cmd --prefix server start",
+    "test": "npm.cmd --prefix server test",
     "build:client": "npm.cmd --prefix client run build"
   },
   "keywords": [

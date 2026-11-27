@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const { testDbConnection } = require('./database/db');
 
 // Load environment variables
 dotenv.config();
@@ -20,12 +21,17 @@ app.use((req, res, next) => {
 });
 
 // Health check endpoint
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  const dbHealth = await testDbConnection();
   res.status(200).json({
     status: 'ok',
     service: 'Design Forge API',
     version: '1.0.0',
     uptime: process.uptime(),
+    database: {
+      status: dbHealth.isConnected ? 'connected' : 'offline',
+      message: dbHealth.message
+    },
     timestamp: new Date().toISOString()
   });
 });
