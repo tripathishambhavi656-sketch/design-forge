@@ -308,5 +308,40 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`
 
 ### Commit Reference
-- Commit: `3b2dea8` (`feat: complete end-to-end integration testing, reliability hardening and validation`)
+- Commit: `3b2dea8` (`feat: complete end-to-end integration testing, reliability hardening and validation`), `66fbe1d` (`docs: record Milestone 08 commit reference in development log`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-28] — Milestone 09: Final Project Polish, Documentation & Assignment Audit
+
+### Objectives
+- Perform comprehensive documentation overhaul and final project audit against the engineering assignment specification:
+  - Authored `docs/RESEARCH_NOTE.md`: Detailed analysis of the LLD learner problem, comparison of existing interview platforms, key educational gaps, and Design Forge product direction.
+  - Overhauled `docs/ARCHITECTURE.md`: Complete system architecture note with Mermaid diagrams, domain boundaries, state machine transitions, relational ER schema, and explicit solutions to Change Test A (class diagram submissions) and Change Test B (rule-based/human evaluators).
+  - Authored `docs/AI_USAGE.md`: Comprehensive prompt engineering documentation, structured rubric schema, deterministic vs. LLM boundary, graceful degradation fallback, and 3 key AI-assisted engineering decisions.
+  - Authored `docs/API.md`: Complete REST API reference covering all 9 endpoints with request/response schemas, parameter validations, and error codes.
+  - Overhauled `README.md`: Production-ready guide with architecture diagram, folder tree, setup commands (Bash & PowerShell `npm.cmd`), safe environment configuration, testing, and limitations.
+- Security and GitHub readiness audit:
+  - Audited `server/.env.example` to remove accidental credential entries and enforce safe placeholders.
+  - Verified `.gitignore` actively protects `.env`, `.env.local`, and build artifacts.
+  - Verified no secret keys or database credentials are leaked in repository files.
+- Verified all 57 automated tests pass (100% pass rate across 9 test suites) and client production build succeeds cleanly.
+
+### Architecture Decisions
+1. **Assignment Deliverable Alignment**: Directly addressed every deliverable required by Section 7 of the hiring assignment (Research Note, Design Note, Working Prototype, Tests, README + AI_USAGE.md).
+2. **Strict Grounding Over Unconstrained LLM Scoring**: Preserved the explainability principle by anchoring all feedback in direct quotes from candidate submissions rather than arbitrary ratings.
+3. **Multi-Platform Setup Reliability**: Explicitly documented Windows PowerShell commands (`npm.cmd`) alongside POSIX terminal commands, ensuring zero environment onboarding friction.
+
+### Artifacts Created or Updated
+- `README.md` (comprehensive 14-section project guide)
+- `docs/RESEARCH_NOTE.md` (1-2 page research deliverable)
+- `docs/ARCHITECTURE.md` (comprehensive design note and change tests)
+- `docs/AI_USAGE.md` (prompt engineering, rubrics, 3 AI decisions)
+- `docs/API.md` (REST API documentation)
+- `server/.env.example` (security sanitization)
+- `DEVELOPMENT_LOG.md`
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`
