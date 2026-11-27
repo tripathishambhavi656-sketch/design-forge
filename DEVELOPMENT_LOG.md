@@ -222,5 +222,5 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`
 
 ### Commit Reference
-- Commit: Pending milestone commit
-- Remote Push: Upstream tracking `origin/main`
+- Commit: `8735334` (`feat: implement submission and explainable evaluation pipeline`)
+- Remote Push: Verified pushed to `origin/main` on GitHub
