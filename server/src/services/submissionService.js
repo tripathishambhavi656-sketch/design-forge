@@ -183,17 +183,55 @@ class SubmissionService {
 
   /**
    * Retrieves evaluation for a given attempt.
+   * Checks in-memory store first, falls back to MySQL database if available.
    * @param {string} attemptId
    * @returns {Promise<Object|null>}
    */
   async getEvaluationByAttemptId(attemptId) {
     if (!attemptId) return null;
-    const evaluation = this.evaluationsStore.get(attemptId);
+    let evaluation = this.evaluationsStore.get(attemptId);
+    if (!evaluation) {
+      try {
+        const dbHealth = await testDbConnection();
+        if (dbHealth.isConnected) {
+          const pool = getPool();
+          const [rows] = await pool.query(`SELECT * FROM evaluations WHERE attempt_id = ? LIMIT 1`, [attemptId]);
+          if (rows && rows.length > 0) {
+            const row = rows[0];
+            const [fbRows] = await pool.query(`SELECT * FROM evaluation_feedbacks WHERE evaluation_id = ?`, [row.id]);
+            evaluation = new Evaluation({
+              id: row.id,
+              attemptId: row.attempt_id,
+              submissionId: row.submission_id,
+              evaluatorType: row.evaluator_type,
+              status: row.status,
+              overallScore: row.overall_score !== null ? Number(row.overall_score) : null,
+              summary: row.summary,
+              feedbacks: fbRows.map((fb) => ({
+                id: fb.id,
+                criterion: fb.criterion,
+                score: Number(fb.score),
+                evidence: fb.evidence,
+                concern: fb.concern,
+                suggestion: fb.suggestion,
+                confidence: Number(fb.confidence)
+              })),
+              evaluatedAt: row.evaluated_at,
+              createdAt: row.created_at
+            });
+            this.evaluationsStore.set(attemptId, evaluation);
+          }
+        }
+      } catch (err) {
+        console.warn('MySQL lookup failed for evaluation:', err.message);
+      }
+    }
     return evaluation ? evaluation.toJSON() : null;
   }
 
   /**
    * Retrieves submission for a given attempt.
+   * Checks in-memory store first, falls back to MySQL database if available.
    * @param {string} attemptId
    * @returns {Promise<Object|null>}
    */
@@ -203,6 +241,28 @@ class SubmissionService {
       if (sub.attemptId === attemptId) {
         return sub.toJSON();
       }
+    }
+    try {
+      const dbHealth = await testDbConnection();
+      if (dbHealth.isConnected) {
+        const pool = getPool();
+        const [rows] = await pool.query(`SELECT * FROM submissions WHERE attempt_id = ? LIMIT 1`, [attemptId]);
+        if (rows && rows.length > 0) {
+          const row = rows[0];
+          const sub = new Submission({
+            id: row.id,
+            attemptId: row.attempt_id,
+            formatType: row.format_type,
+            content: typeof row.content === 'string' ? JSON.parse(row.content) : row.content,
+            submittedAt: row.submitted_at,
+            createdAt: row.created_at
+          });
+          this.submissionsStore.set(sub.id, sub);
+          return sub.toJSON();
+        }
+      }
+    } catch (err) {
+      console.warn('MySQL lookup failed for submission:', err.message);
     }
     return null;
   }

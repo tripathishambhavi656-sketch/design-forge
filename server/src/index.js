@@ -59,6 +59,7 @@ app.get('/api', (req, res) => {
 // 404 handler for unrecognized routes
 app.use((req, res) => {
   res.status(404).json({
+    success: false,
     error: 'Endpoint not found',
     path: req.originalUrl
   });
@@ -66,8 +67,15 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid JSON payload received.'
+    });
+  }
   console.error('Unhandled server error:', err);
   res.status(500).json({
+    success: false,
     error: 'Internal server error',
     message: process.env.NODE_ENV === 'development' ? err.message : undefined
   });

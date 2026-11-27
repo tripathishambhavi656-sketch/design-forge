@@ -91,25 +91,25 @@ export default function EvaluationReport({
       </div>
 
       {/* Submitted Design Drawer (Collapsible) */}
-      {showSubmission && submission && (
+      {showSubmission && (
         <section className="submitted-design-drawer">
           <h3>Your Submitted Design Solution</h3>
           <div className="drawer-sections">
             <div className="drawer-section">
               <h4>1. Requirements & Assumptions</h4>
-              <p>{submission.content.requirementsUnderstanding}</p>
+              <p>{submission?.content?.requirementsUnderstanding || 'No details submitted for this section.'}</p>
             </div>
             <div className="drawer-section">
               <h4>2. Classes & Responsibilities</h4>
-              <p>{submission.content.classesAndResponsibilities}</p>
+              <p>{submission?.content?.classesAndResponsibilities || 'No details submitted for this section.'}</p>
             </div>
             <div className="drawer-section">
               <h4>3. Relationships & Interfaces</h4>
-              <p>{submission.content.relationshipsAndInterfaces}</p>
+              <p>{submission?.content?.relationshipsAndInterfaces || 'No details submitted for this section.'}</p>
             </div>
             <div className="drawer-section">
               <h4>4. Design Reasoning & Trade-offs</h4>
-              <p>{submission.content.designReasoning}</p>
+              <p>{submission?.content?.designReasoning || 'No details submitted for this section.'}</p>
             </div>
           </div>
         </section>

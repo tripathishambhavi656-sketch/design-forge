@@ -27,9 +27,23 @@ router.get('/', async (req, res, next) => {
 router.get('/:problemId/attempts', async (req, res, next) => {
   try {
     const { problemId } = req.params;
-    const learnerId = req.headers['x-learner-id'] || req.query.learnerId || 'guest_learner';
+    if (!problemId || problemId.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Problem identifier parameter is required.'
+      });
+    }
 
-    const attempts = await attemptService.getAttemptsForProblem(problemId, learnerId);
+    const problem = await problemService.getProblemByIdOrSlug(problemId);
+    if (!problem) {
+      return res.status(404).json({
+        success: false,
+        error: `Problem with identifier "${problemId}" was not found.`
+      });
+    }
+
+    const learnerId = req.headers['x-learner-id'] || req.query.learnerId || 'guest_learner';
+    const attempts = await attemptService.getAttemptsForProblem(problem.id, learnerId);
 
     res.status(200).json({
       success: true,

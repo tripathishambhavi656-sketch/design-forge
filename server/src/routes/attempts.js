@@ -84,7 +84,13 @@ router.put('/:attemptId/draft', async (req, res, next) => {
 router.post('/:attemptId/submit', async (req, res, next) => {
   try {
     const { attemptId } = req.params;
-    const payload = req.body;
+    if (!attemptId || attemptId.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Attempt identifier parameter is required.'
+      });
+    }
+    const payload = req.body || {};
 
     const result = await submissionService.submitAttempt(attemptId, payload);
 
@@ -129,6 +135,12 @@ router.post('/:attemptId/submit', async (req, res, next) => {
 router.get('/:attemptId/evaluation', async (req, res, next) => {
   try {
     const { attemptId } = req.params;
+    if (!attemptId || attemptId.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Attempt identifier parameter is required.'
+      });
+    }
     const evaluation = await submissionService.getEvaluationByAttemptId(attemptId);
 
     if (!evaluation) {

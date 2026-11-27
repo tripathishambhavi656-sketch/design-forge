@@ -87,17 +87,24 @@ export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack 
 
           // If attempt was already completed, load its evaluation
           if (json.data.status === 'COMPLETED') {
-            fetch(`/api/attempts/${currentAttemptId}/evaluation`)
-              .then((evalRes) => evalRes.json())
-              .then((evalJson) => {
-                if (evalJson.success && evalJson.data) {
-                  setEvaluationResult({
-                    evaluation: evalJson.data,
-                    submission: { content: json.data.draftContent || {} }
-                  });
-                }
-              })
-              .catch((e) => console.warn('Could not load completed evaluation:', e));
+            if (json.evaluation) {
+              setEvaluationResult({
+                evaluation: json.evaluation,
+                submission: json.submission || { content: json.data.draftContent || {} }
+              });
+            } else {
+              fetch(`/api/attempts/${currentAttemptId}/evaluation`)
+                .then((evalRes) => evalRes.json())
+                .then((evalJson) => {
+                  if (evalJson.success && evalJson.data) {
+                    setEvaluationResult({
+                      evaluation: evalJson.data,
+                      submission: json.submission || { content: json.data.draftContent || {} }
+                    });
+                  }
+                })
+                .catch((e) => console.warn('Could not load completed evaluation:', e));
+            }
           }
         } else {
           throw new Error(json.error || 'Attempt could not be retrieved.');
@@ -201,7 +208,7 @@ export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack 
           'Content-Type': 'application/json',
           'x-learner-id': attempt?.learnerId || 'guest_learner'
         },
-        body: JSON.stringify({})
+        body: JSON.stringify({ forceNew: true })
       });
 
       const json = await res.json();

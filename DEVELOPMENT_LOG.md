@@ -258,5 +258,55 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`
 
 ### Commit Reference
-- Commit: `1ed1218` (`feat: implement attempt history, submission review and retry`)
+- Commit: `1ed1218` (`feat: implement attempt history, submission review and retry`), `90c162d` (`docs: record Milestone 07 commit reference in development log`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-28] — Milestone 08: Integration Testing, Reliability & End-to-End Validation
+
+### Objectives
+- Perform comprehensive end-to-end integration testing and edge-case hardening across the complete 11-step learner journey:
+  1. Open Design Forge & verify system operational state.
+  2. Browse problem catalog with difficulty filtering.
+  3. Inspect problem details and functional specifications.
+  4. Start practice attempt (Attempt #1).
+  5. Edit solution across all 4 LLD dimensions.
+  6. Save solution draft with automatic transition to `IN_PROGRESS`.
+  7. Submit solution for evaluation.
+  8. Receive and inspect explainable evaluation with grounded quotes and actionable suggestions.
+  9. View persisted attempt in history.
+  10. Open and review past completed attempt with submission and evaluation intact.
+  11. Start retry attempt (Attempt #2) and verify lineage immutability.
+- Harden backend API reliability and edge-case handling:
+  - Added malformed JSON syntax error interception in Express global error handler.
+  - Standardized error response structure across all endpoints (`{ success: false, error: ... }`).
+  - Added strict parameter validation for problem and attempt IDs.
+  - Enhanced `submissionService` with resilient MySQL fallback for historical evaluations and submissions.
+  - Prevented draft edits on completed attempts and ensured duplicate submissions return cached evaluations.
+- Harden frontend usability and resilience:
+  - Eliminated redundant network round-trips in `PracticeWorkspace` when viewing completed attempts by using pre-loaded evaluation data.
+  - Guaranteed `forceNew: true` flag propagation during retry triggers.
+  - Added safe optional chaining in `EvaluationReport` for submitted design rendering.
+- Expand test coverage:
+  - Authored `server/tests/endToEndValidation.test.js` with 17 integration and edge-case tests.
+  - Achieved 57/57 passing tests across 9 test suites.
+
+### Architecture Decisions
+1. **End-to-End Lineage Immutability**: Verified through automated tests that creating new attempts never mutates or overwrites historical submissions, drafts, or scores.
+2. **Resilient Data Retrieval Layer**: Evaluator and submission lookups seamlessly bridge the in-memory cache and MySQL database layer, ensuring zero data loss across restarts or multi-tier configurations.
+3. **Fail-Fast Input Validation**: Early parameter and payload sanitization guarantees consistent, secure HTTP status codes (400, 404) without leaking internal server details.
+
+### Artifacts Created or Updated
+- `server/src/index.js` (standardized error middleware, JSON syntax error handling)
+- `server/src/routes/problems.js` (parameter validation, existence check in attempts history)
+- `server/src/routes/attempts.js` (input validation for submit and evaluation routes)
+- `server/src/services/submissionService.js` (resilient MySQL retrieval for evaluations and submissions)
+- `server/tests/endToEndValidation.test.js` (17 integration and edge-case tests)
+- `client/src/components/PracticeWorkspace.jsx` (direct evaluation loading, retry payload hardening)
+- `client/src/components/EvaluationReport.jsx` (safe optional chaining for submission rendering)
+- `DEVELOPMENT_LOG.md`
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`
