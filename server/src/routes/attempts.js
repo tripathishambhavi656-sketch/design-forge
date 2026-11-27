@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const attemptService = require('../services/attemptService');
+const submissionService = require('../services/submissionService');
 
 /**
  * GET /api/attempts/:attemptId
@@ -70,6 +71,76 @@ router.put('/:attemptId/draft', async (req, res, next) => {
         error: error.message
       });
     }
+    next(error);
+  }
+});
+
+/**
+ * POST /api/attempts/:attemptId/submit
+ * Submits the learner's LLD design solution and runs the explainable evaluation pipeline.
+ */
+router.post('/:attemptId/submit', async (req, res, next) => {
+  try {
+    const { attemptId } = req.params;
+    const payload = req.body;
+
+    const result = await submissionService.submitAttempt(attemptId, payload);
+
+    res.status(result.isDuplicate ? 200 : 201).json({
+      success: true,
+      isDuplicate: result.isDuplicate,
+      message: result.isDuplicate
+        ? 'Existing evaluation retrieved for this attempt.'
+        : 'Solution submitted and evaluated successfully.',
+      data: {
+        attempt: result.attempt,
+        submission: result.submission,
+        evaluation: result.evaluation
+      }
+    });
+  } catch (error) {
+    if (error.message.includes('not found')) {
+      return res.status(404).json({
+        success: false,
+        error: error.message
+      });
+    }
+    if (
+      error.message.includes('Incomplete submission') ||
+      error.message.includes('is required') ||
+      error.message.includes('is too brief') ||
+      error.message.includes('Cannot submit attempt in status')
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: error.message
+      });
+    }
+    next(error);
+  }
+});
+
+/**
+ * GET /api/attempts/:attemptId/evaluation
+ * Retrieves the evaluation and rubric feedbacks for a submitted attempt.
+ */
+router.get('/:attemptId/evaluation', async (req, res, next) => {
+  try {
+    const { attemptId } = req.params;
+    const evaluation = await submissionService.getEvaluationByAttemptId(attemptId);
+
+    if (!evaluation) {
+      return res.status(404).json({
+        success: false,
+        error: `Evaluation for attempt "${attemptId}" was not found.`
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: evaluation
+    });
+  } catch (error) {
     next(error);
   }
 });

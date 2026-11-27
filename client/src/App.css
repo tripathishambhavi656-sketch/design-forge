@@ -1006,3 +1006,407 @@
   max-width: 520px;
   margin: 3rem auto;
 }
+
+
+/* ============================================================================
+   Evaluation Report & Submission Feedback Styles
+   ============================================================================ */
+
+.submission-error-banner {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 0.85rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.submission-error-banner .error-icon {
+  font-size: 1.25rem;
+}
+
+.submission-error-banner .error-message {
+  flex: 1;
+  font-size: 0.875rem;
+}
+
+.btn-close-sm {
+  background: transparent;
+  border: none;
+  color: #f87171;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+/* Evaluation Report Container */
+.evaluation-report-container {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Header Card */
+.report-header-card {
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.report-meta-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.evaluator-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+}
+
+.report-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.report-score-block {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.score-circle {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.score-num {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.score-total {
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.grade-high {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  border: 2px solid rgba(34, 197, 94, 0.4);
+}
+
+.grade-mid {
+  background: rgba(234, 179, 8, 0.15);
+  color: #facc15;
+  border: 2px solid rgba(234, 179, 8, 0.4);
+}
+
+.grade-low {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 2px solid rgba(239, 68, 68, 0.4);
+}
+
+.score-label-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.grade-tag {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.report-problem-title {
+  font-size: 1.6rem;
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.attempt-info {
+  font-size: 0.825rem;
+  color: #64748b;
+}
+
+.evaluation-summary-text {
+  font-size: 1.05rem;
+  color: #cbd5e1;
+  line-height: 1.6;
+  background: rgba(15, 23, 42, 0.5);
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  border-left: 3px solid #3b82f6;
+}
+
+.report-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Submitted Design Drawer */
+.submitted-design-drawer {
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.submitted-design-drawer h3 {
+  font-size: 1.1rem;
+  color: #f8fafc;
+  margin-bottom: 1rem;
+}
+
+.drawer-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.drawer-section {
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.drawer-section h4 {
+  font-size: 0.85rem;
+  color: #93c5fd;
+  margin-bottom: 0.5rem;
+}
+
+.drawer-section p {
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+
+/* Detailed Rubric Analysis Section */
+.rubric-feedback-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.section-heading {
+  font-size: 1.35rem;
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.section-subheading {
+  font-size: 0.9rem;
+  color: #94a3b8;
+  margin-top: -0.5rem;
+}
+
+.feedback-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1.25rem;
+}
+
+.feedback-card {
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.feedback-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.criterion-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.criterion-icon {
+  font-size: 1.2rem;
+}
+
+.criterion-title-group h4 {
+  font-size: 0.95rem;
+  color: #f1f5f9;
+}
+
+.dimension-score {
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+}
+
+.score-high {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.score-mid {
+  background: rgba(234, 179, 8, 0.15);
+  color: #facc15;
+  border: 1px solid rgba(234, 179, 8, 0.3);
+}
+
+.score-low {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.feedback-content-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.block-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.evidence-block .block-label {
+  color: #60a5fa;
+}
+
+.evidence-quote {
+  background: rgba(15, 23, 42, 0.5);
+  border-left: 2px solid #3b82f6;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  color: #93c5fd;
+  font-style: italic;
+  line-height: 1.45;
+  border-radius: 0 4px 4px 0;
+}
+
+.concern-block .block-label {
+  color: #f59e0b;
+}
+
+.concern-block p {
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+  background: rgba(245, 158, 11, 0.08);
+  border-left: 2px solid #f59e0b;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0 4px 4px 0;
+}
+
+.suggestion-block .block-label {
+  color: #34d399;
+}
+
+.suggestion-block p {
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+  background: rgba(52, 211, 153, 0.08);
+  border-left: 2px solid #34d399;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0 4px 4px 0;
+}
+
+/* Practice Loop Banner */
+.practice-loop-banner {
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  border-radius: 12px;
+  padding: 1.5rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.loop-icon {
+  font-size: 2rem;
+}
+
+.loop-text {
+  flex: 1;
+}
+
+.loop-text h4 {
+  font-size: 1.1rem;
+  color: #a5b4fc;
+  margin-bottom: 0.25rem;
+}
+
+.loop-text p {
+  font-size: 0.9rem;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+/* Progress Modal */
+.evaluation-progress-modal {
+  text-align: center;
+  align-items: center;
+}
+
+.large-spinner {
+  width: 50px;
+  height: 50px;
+  border-width: 4px;
+}
+
+.eval-steps-ticker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #93c5fd;
+  margin-top: 0.5rem;
+}

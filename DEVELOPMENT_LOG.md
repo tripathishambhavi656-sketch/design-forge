@@ -179,5 +179,48 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`
 
 ### Commit Reference
-- Commit: `a6a4410` (`feat: add Design Forge practice attempt creation and workspace`)
+- Commit: `a6a4410` (`feat: add Design Forge practice attempt creation and workspace`), `7a0aab4` (`docs: record Milestone 05 commit reference in development log`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-27] — Milestone 06: Submission & Explainable Evaluation
+
+### Objectives
+- Implement the complete LLD solution submission flow and explainable evaluation engine.
+- Build layered evaluators implementing the `IEvaluator` interface:
+  - `DeterministicEvaluator`: Rules-based structural heuristics, keyword analysis, and invariant verification across 4 criteria without hallucinating unprovided classes.
+  - `GeminiAiEvaluator`: Prompt orchestration querying Gemini REST API with strict JSON schema.
+  - `HybridEvaluator`: Cohesive pipeline running deterministic checks first with graceful AI enrichment when online, preventing external API outages from failing submissions.
+- Implement REST API endpoints:
+  - `POST /api/attempts/:attemptId/submit`: Validates sections, records submission, triggers evaluation, and advances attempt status to `COMPLETED`.
+  - `GET /api/attempts/:attemptId/evaluation`: Retrieves detailed rubric evaluation and feedback cards.
+- Build interactive `EvaluationReport` frontend view:
+  - Overall design score badge (0-100) and rating grade.
+  - Evaluation summary paragraph.
+  - Dimension-by-dimension rubric analysis cards citing direct quotes (`evidence`), highlighting weaknesses (`concern`), and prescribing concrete retry guidance (`suggestion`).
+  - Collapsible drawer for reviewing submitted design text.
+  - Full practice loop closure with "Try Again (New Iteration)" action.
+- Write 6 integration tests verifying submission validation, idempotent re-submission handling, grounded rubric evidence, and 404 error routes.
+
+### Architecture Decisions
+1. **Layered Evaluation & Zero-Downtime Guarantee**: Evaluation executes deterministic checks first; if Gemini AI is unavailable or unconfigured, the deterministic evaluation returns immediately with full grounded rubric scores, guaranteeing 100% service availability.
+2. **Strictly Grounded Feedback**: Every rubric feedback item cites verbatim evidence from the candidate's submission text to ensure explainability and prevent generic "Good design" feedback.
+3. **Idempotent Submission Guard**: Subsequent submissions on an already completed attempt return the existing evaluation without duplicating database records or re-running evaluators.
+4. **Practice Loop Realization**: Learner can review rubric weaknesses, click "Try Again", and immediately initialize Attempt #2 with fresh draft space while preserving history.
+
+### Artifacts Created or Updated
+- `server/src/services/evaluators/DeterministicEvaluator.js`
+- `server/src/services/evaluators/GeminiAiEvaluator.js`
+- `server/src/services/evaluators/HybridEvaluator.js`
+- `server/src/services/submissionService.js`
+- `server/src/routes/attempts.js` (added `POST /:attemptId/submit` and `GET /:attemptId/evaluation`)
+- `server/tests/submissionEvaluation.test.js` (6 test cases)
+- `client/src/components/EvaluationReport.jsx`
+- `client/src/components/PracticeWorkspace.jsx` (wired submission & evaluation view)
+- `client/src/App.css` (evaluation report and rubric card styling)
+- `DEVELOPMENT_LOG.md`
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`

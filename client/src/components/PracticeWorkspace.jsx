@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
+import EvaluationReport from './EvaluationReport';
 
 const difficultyColors = {
   EASY: 'badge-easy',
@@ -33,7 +34,8 @@ const SECTIONS = [
   }
 ];
 
-export default function PracticeWorkspace({ attemptId, onBack }) {
+export default function PracticeWorkspace({ attemptId: initialAttemptId, onBack }) {
+  const [currentAttemptId, setCurrentAttemptId] = useState(initialAttemptId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(null);
@@ -49,12 +51,19 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
 
   const [saveStatus, setSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'unsaved' | 'error'
   const [lastSavedAt, setLastSavedAt] = useState(null);
-  const [submissionModal, setSubmissionModal] = useState(false);
+
+  // Submission & Evaluation State
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState(null);
+  const [evaluationResult, setEvaluationResult] = useState(null);
 
   // Fetch attempt and problem data
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/attempts/${attemptId}`)
+    setEvaluationResult(null);
+    setSubmissionError(null);
+
+    fetch(`/api/attempts/${currentAttemptId}`)
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load attempt (${res.status})`);
         return res.json();
@@ -63,6 +72,7 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
         if (json.success && json.data) {
           setAttempt(json.data);
           setProblem(json.problem);
+
           if (json.data.draftContent) {
             setDraftContent({
               requirementsUnderstanding: json.data.draftContent.requirementsUnderstanding || '',
@@ -71,8 +81,24 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
               designReasoning: json.data.draftContent.designReasoning || ''
             });
           }
+
           setLastSavedAt(new Date(json.data.updatedAt || json.data.startedAt));
           setSaveStatus('saved');
+
+          // If attempt was already completed, load its evaluation
+          if (json.data.status === 'COMPLETED') {
+            fetch(`/api/attempts/${currentAttemptId}/evaluation`)
+              .then((evalRes) => evalRes.json())
+              .then((evalJson) => {
+                if (evalJson.success && evalJson.data) {
+                  setEvaluationResult({
+                    evaluation: evalJson.data,
+                    submission: { content: json.data.draftContent || {} }
+                  });
+                }
+              })
+              .catch((e) => console.warn('Could not load completed evaluation:', e));
+          }
         } else {
           throw new Error(json.error || 'Attempt could not be retrieved.');
         }
@@ -82,7 +108,7 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
         setError(err.message);
         setLoading(false);
       });
-  }, [attemptId]);
+  }, [currentAttemptId]);
 
   // Handle draft field changes
   const handleFieldChange = (field, value) => {
@@ -91,13 +117,14 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
       [field]: value
     }));
     setSaveStatus('unsaved');
+    setSubmissionError(null);
   };
 
   // Save draft
   const handleSaveDraft = async () => {
     setSaveStatus('saving');
     try {
-      const res = await fetch(`/api/attempts/${attemptId}/draft`, {
+      const res = await fetch(`/api/attempts/${currentAttemptId}/draft`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draftContent })
@@ -114,6 +141,85 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
     } catch (err) {
       console.error('Save draft error:', err);
       setSaveStatus('error');
+    }
+  };
+
+  // Submit solution & trigger evaluation pipeline
+  const handleSubmitSolution = async () => {
+    setSubmissionError(null);
+
+    // 1. Client-side section completeness pre-check
+    for (const sec of SECTIONS) {
+      const val = (draftContent[sec.id] || '').trim();
+      if (val.length < 20) {
+        setActiveSection(sec.id);
+        setSubmissionError(
+          `Section "${sec.title}" requires more detail (minimum 20 characters) before submitting for evaluation.`
+        );
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // Auto-save draft before submitting
+      await handleSaveDraft();
+
+      const res = await fetch(`/api/attempts/${currentAttemptId}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: draftContent })
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Submission evaluation failed.');
+      }
+
+      setAttempt(json.data.attempt);
+      setEvaluationResult({
+        evaluation: json.data.evaluation,
+        submission: json.data.submission
+      });
+      setIsSubmitting(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      console.error('Submission error:', err);
+      setSubmissionError(err.message);
+      setIsSubmitting(false);
+    }
+  };
+
+  // Start next retry attempt for the same problem
+  const handleRetryNextAttempt = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/problems/${problem.id}/attempts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-learner-id': attempt?.learnerId || 'guest_learner'
+        },
+        body: JSON.stringify({})
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to start next attempt.');
+      }
+
+      setCurrentAttemptId(json.data.id);
+      setEvaluationResult(null);
+      setDraftContent({
+        requirementsUnderstanding: '',
+        classesAndResponsibilities: '',
+        relationshipsAndInterfaces: '',
+        designReasoning: ''
+      });
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
     }
   };
 
@@ -135,6 +241,20 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
           ← Return to Problem Catalog
         </button>
       </div>
+    );
+  }
+
+  // If evaluated, show the explainable Evaluation Report view!
+  if (evaluationResult) {
+    return (
+      <EvaluationReport
+        problem={problem}
+        attempt={attempt}
+        submission={evaluationResult.submission}
+        evaluation={evaluationResult.evaluation}
+        onRetry={handleRetryNextAttempt}
+        onBackToCatalog={onBack}
+      />
     );
   }
 
@@ -183,19 +303,33 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
           <button
             className="btn btn-secondary btn-sm"
             onClick={handleSaveDraft}
-            disabled={saveStatus === 'saving'}
+            disabled={saveStatus === 'saving' || isSubmitting}
           >
             💾 Save Draft
           </button>
 
           <button
             className="btn btn-primary btn-sm"
-            onClick={() => setSubmissionModal(true)}
+            onClick={handleSubmitSolution}
+            disabled={isSubmitting}
           >
-            Submit Solution →
+            {isSubmitting ? 'Evaluating...' : 'Submit Solution →'}
           </button>
         </div>
       </div>
+
+      {/* Validation / Error Banner */}
+      {submissionError && (
+        <div className="submission-error-banner">
+          <span className="error-icon">⚠️</span>
+          <div className="error-message">
+            <strong>Validation Required:</strong> {submissionError}
+          </div>
+          <button className="btn-close-sm" onClick={() => setSubmissionError(null)}>
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Main Split Layout: Reference Panel + Design Editor */}
       <div className="workspace-layout">
@@ -310,52 +444,36 @@ export default function PracticeWorkspace({ attemptId, onBack }) {
               <button
                 className="btn btn-secondary btn-sm"
                 onClick={handleSaveDraft}
-                disabled={saveStatus === 'saving'}
+                disabled={saveStatus === 'saving' || isSubmitting}
               >
                 💾 Save Changes
+              </button>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={handleSubmitSolution}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Evaluating...' : 'Submit for Evaluation →'}
               </button>
             </div>
           </div>
         </section>
       </div>
 
-      {/* Submission Milestone Modal */}
-      {submissionModal && (
+      {/* Evaluating Overlay */}
+      {isSubmitting && (
         <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-icon">🚀</div>
-            <h3>Solution Ready for Submission?</h3>
+          <div className="modal-card evaluation-progress-modal">
+            <div className="spinner large-spinner"></div>
+            <h3>Evaluating Your Low-Level Design</h3>
             <p>
-              Your draft design has been saved to <strong>Attempt #{attempt.attemptNumber}</strong>.
+              Analyzing class responsibilities, checking interface contracts, and generating
+              grounded rubric feedback...
             </p>
-            <div className="modal-info-box">
-              <p>
-                <strong>Milestone Status:</strong> The full hybrid Evaluation Pipeline
-                (deterministic validation + Gemini AI rubric scoring) will be connected in
-                <strong> Command 06</strong>.
-              </p>
-              <ul>
-                <li>✓ Attempt initialized & tracked</li>
-                <li>✓ Structured LLD draft persisted</li>
-                <li>⏳ Submission evaluation engine (Command 06)</li>
-              </ul>
-            </div>
-            <div className="modal-actions">
-              <button
-                className="btn btn-secondary"
-                onClick={() => setSubmissionModal(false)}
-              >
-                Continue Editing
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  handleSaveDraft();
-                  setSubmissionModal(false);
-                }}
-              >
-                Save & Keep Working
-              </button>
+            <div className="eval-steps-ticker">
+              <span>1. Deterministic Structural Verification</span>
+              <span>2. SOLID Principles & Coupling Analysis</span>
+              <span>3. Grounding Feedback on Solution Evidence</span>
             </div>
           </div>
         </div>
