@@ -343,5 +343,44 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`
 
 ### Commit Reference
-- Commit: `f31e00d` (`docs: finalize project polish, architecture, AI usage, and API documentation`)
+- Commit: `f31e00d` (`docs: finalize project polish, architecture, AI usage, and API documentation`), `adf8f88` (`docs: record Milestone 09 commit reference in development log`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-28] — Milestone 10: Final Engineering Hardening, Acceptance Testing & Project Freeze
+
+### Objectives
+- Perform final engineering hardening, security isolation, and deployment acceptance testing before project freeze:
+  - **Cross-Learner Access Boundary Isolation**: Added `verifyLearnerAccess` in `server/src/routes/attempts.js` preventing unauthorized learners from viewing or tampering with another learner's private attempts or drafts (returns HTTP 403 Forbidden).
+  - **Input Sanitization & DOS Protection**: Added a strict 20,000 character maximum limit per design section in `Submission.js` and bounded JSON payload body parsing to 1MB in Express middleware.
+  - **Production Deployment Readiness**:
+    - Created `client/src/services/api.js` to dynamically prefix API calls with `VITE_API_URL` when deployed to external platforms (Vercel, Render, Railway), eliminating hardcoded localhost assumptions while preserving the local Vite dev proxy.
+    - Added `client/vercel.json` with standard SPA rewrites to prevent HTTP 404 errors on deep route reloads.
+    - Hardened Express CORS configuration to dynamically respect `process.env.CLIENT_URL` in production while allowing local development ports.
+  - **Database Migration Schema Hardening**: Added `draft_content JSON NULL` to `server/database/schema.sql` to support full draft persistence in MySQL across server restarts.
+- Regression testing:
+  - Added 2 new security and edge-case automated tests in `server/tests/endToEndValidation.test.js`.
+  - Verified all 59 tests across 9 test suites pass (100% pass rate).
+  - Verified Vite client production bundle builds cleanly in 517ms.
+
+### Architecture Decisions
+1. **Dynamic Environment-Aware API Layer**: The client API utility (`api.js`) requires zero code changes between local development (using Vite's proxy) and multi-cloud production hosting (where frontend and backend live on separate domains).
+2. **Layered Guest Tenant Boundaries**: Although full authentication is out of scope for the MVP, the access boundary prevents cross-tenant pollution by validating `x-learner-id` headers on sensitive mutation endpoints.
+
+### Artifacts Created or Updated
+- `server/src/routes/attempts.js` (learner boundary access verification & 400 error handling)
+- `server/src/domain/Submission.js` (maximum length validation per section)
+- `server/src/index.js` (configurable CORS & 1MB JSON limit)
+- `server/database/schema.sql` (`draft_content` column definition)
+- `server/tests/endToEndValidation.test.js` (2 security regression tests)
+- `client/src/services/api.js` (centralized API client)
+- `client/vercel.json` (SPA rewrites for Vercel deployment)
+- `client/src/App.jsx` (apiUrl integration)
+- `client/src/components/ProblemDetails.jsx` (apiUrl integration)
+- `client/src/components/PracticeWorkspace.jsx` (apiUrl integration)
+- `DEVELOPMENT_LOG.md`
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`

@@ -75,6 +75,9 @@ class Submission {
       if (val.trim().length < 20) {
         throw new Error(`Submission section "${label}" is too brief to evaluate (minimum 20 characters required).`);
       }
+      if (val.length > 20000) {
+        throw new Error(`Submission section "${label}" exceeds maximum length limit (20,000 characters).`);
+      }
     }
   }
 

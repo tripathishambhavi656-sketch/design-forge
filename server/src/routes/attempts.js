@@ -4,6 +4,21 @@ const attemptService = require('../services/attemptService');
 const submissionService = require('../services/submissionService');
 
 /**
+ * Verifies access boundary between learners.
+ * Permits access if attempt belongs to requester, or if both are guest_learner.
+ * Blocks cross-tenant access if attempt is registered to another specific learnerId.
+ */
+function verifyLearnerAccess(attempt, req) {
+  const reqLearner = req.headers['x-learner-id'] || req.query?.learnerId || req.body?.learnerId;
+  if (reqLearner && attempt.learnerId && attempt.learnerId !== 'guest_learner' && reqLearner !== 'guest_learner') {
+    if (attempt.learnerId !== reqLearner) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * GET /api/attempts/:attemptId
  * Retrieves practice attempt details and the associated problem definition.
  */
@@ -22,6 +37,13 @@ router.get('/:attemptId', async (req, res, next) => {
       return res.status(404).json({
         success: false,
         error: `Attempt with identifier "${attemptId}" was not found.`
+      });
+    }
+
+    if (!verifyLearnerAccess(data.attempt, req)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: Attempt belongs to a different learner.'
       });
     }
 
@@ -50,6 +72,21 @@ router.put('/:attemptId/draft', async (req, res, next) => {
       return res.status(400).json({
         success: false,
         error: 'Request body must contain a draftContent object.'
+      });
+    }
+
+    const existing = await attemptService.getAttemptById(attemptId);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        error: `Attempt with identifier "${attemptId}" was not found.`
+      });
+    }
+
+    if (!verifyLearnerAccess(existing.attempt, req)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: Attempt belongs to a different learner.'
       });
     }
 
@@ -92,6 +129,21 @@ router.post('/:attemptId/submit', async (req, res, next) => {
     }
     const payload = req.body || {};
 
+    const existing = await attemptService.getAttemptById(attemptId);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        error: `Attempt with identifier "${attemptId}" was not found.`
+      });
+    }
+
+    if (!verifyLearnerAccess(existing.attempt, req)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: Attempt belongs to a different learner.'
+      });
+    }
+
     const result = await submissionService.submitAttempt(attemptId, payload);
 
     res.status(result.isDuplicate ? 200 : 201).json({
@@ -117,6 +169,7 @@ router.post('/:attemptId/submit', async (req, res, next) => {
       error.message.includes('Incomplete submission') ||
       error.message.includes('is required') ||
       error.message.includes('is too brief') ||
+      error.message.includes('exceeds maximum length limit') ||
       error.message.includes('Cannot submit attempt in status')
     ) {
       return res.status(400).json({

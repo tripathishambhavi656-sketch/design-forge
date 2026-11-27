@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../services/api';
 
 const difficultyColors = {
   EASY: 'badge-easy',
@@ -28,7 +29,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
   useEffect(() => {
     setLoading(true);
     setError(null);
-    fetch(`/api/problems/${problemIdOrSlug}`)
+    fetch(apiUrl(`/api/problems/${problemIdOrSlug}`))
       .then((res) => {
         if (!res.ok) {
           throw new Error(`Failed to load problem (${res.status})`);
@@ -52,7 +53,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
 
   const loadAttemptHistory = (problemId) => {
     setLoadingAttempts(true);
-    fetch(`/api/problems/${problemId}/attempts`)
+    fetch(apiUrl(`/api/problems/${problemId}/attempts`))
       .then((res) => res.json())
       .then((json) => {
         if (json.success && Array.isArray(json.data)) {
@@ -72,7 +73,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
     setAttemptError(null);
 
     try {
-      const res = await fetch(`/api/problems/${problem.id}/attempts`, {
+      const res = await fetch(apiUrl(`/api/problems/${problem.id}/attempts`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ forceNew })

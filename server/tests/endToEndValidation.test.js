@@ -318,4 +318,50 @@ describe('Design Forge End-to-End User Journey & Reliability Validation', () => 
     assert.strictEqual(json.success, false);
     assert.strictEqual(json.error, 'Endpoint not found');
   });
+
+  test('Security Edge Case: Oversized submission section (> 20,000 chars) is rejected with 400', async () => {
+    const hugeText = 'A'.repeat(20005);
+    const res = await fetch(`${baseUrl}/api/attempts/${attemptTwoId}/submit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-learner-id': uniqueLearnerId
+      },
+      body: JSON.stringify({
+        content: {
+          requirementsUnderstanding: hugeText,
+          classesAndResponsibilities: 'Valid classes and responsibilities text here',
+          relationshipsAndInterfaces: 'Valid relationships and interfaces text here',
+          designReasoning: 'Valid design reasoning and architectural trade-offs here'
+        }
+      })
+    });
+
+    assert.strictEqual(res.status, 400);
+    const json = await res.json();
+    assert.strictEqual(json.success, false);
+    assert.ok(json.error.includes('exceeds maximum length limit'));
+  });
+
+  test('Security Edge Case: Cross-learner access isolation returns 403 Forbidden for another learner ID', async () => {
+    // Attempt attemptTwoId was created by uniqueLearnerId
+    // Malicious or mismatched learner tries to modify attemptTwoId's draft
+    const res = await fetch(`${baseUrl}/api/attempts/${attemptTwoId}/draft`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-learner-id': 'unauthorized-intruder-learner-id'
+      },
+      body: JSON.stringify({
+        draftContent: {
+          requirementsUnderstanding: 'Trying to tamper with another learner draft'
+        }
+      })
+    });
+
+    assert.strictEqual(res.status, 403);
+    const json = await res.json();
+    assert.strictEqual(json.success, false);
+    assert.ok(json.error.includes('Access denied'));
+  });
 });

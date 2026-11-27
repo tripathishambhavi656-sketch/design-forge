@@ -3,6 +3,7 @@ import Header from './components/Header';
 import ProblemList from './components/ProblemList';
 import ProblemDetails from './components/ProblemDetails';
 import PracticeWorkspace from './components/PracticeWorkspace';
+import { apiUrl } from './services/api';
 import './App.css';
 
 function App() {
@@ -23,7 +24,7 @@ function App() {
   const fetchProblems = () => {
     setLoading(true);
     setError(null);
-    fetch('/api/problems')
+    fetch(apiUrl('/api/problems'))
       .then((res) => {
         if (!res.ok) {
           throw new Error(`Failed to load problem catalog (HTTP ${res.status})`);
@@ -45,7 +46,7 @@ function App() {
   };
 
   const checkHealth = () => {
-    fetch('/api/health')
+    fetch(apiUrl('/api/health'))
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
