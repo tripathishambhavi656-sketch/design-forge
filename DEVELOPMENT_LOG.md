@@ -60,5 +60,5 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md` (updated for Milestone 02)
 
 ### Commit Reference
-- Commit: Pending milestone commit
+- Commit: `f8682a6` (`feat: establish Design Forge application skeleton`)
 - Remote Push: Local Git initialized (no remote configured)
