@@ -103,5 +103,5 @@ This log records project milestones, architecture decisions, and version control
 - `package.json` & `server/package.json` (test scripts added)
 
 ### Commit Reference
-- Commit: Pending milestone commit
-- Remote Push: Upstream tracking `origin/main`
+- Commit: `2ad7eab` (`feat: define Design Forge core domain model`)
+- Remote Push: Verified pushed to `origin/main` on GitHub
