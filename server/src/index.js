@@ -3,6 +3,7 @@ const cors = require('cors');
 const dotenv = require('dotenv');
 const { testDbConnection } = require('./database/db');
 const problemsRouter = require('./routes/problems');
+const attemptsRouter = require('./routes/attempts');
 
 // Load environment variables
 dotenv.config();
@@ -37,8 +38,9 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
-// Mount problem catalog routes
+// Mount problem catalog and attempt routes
 app.use('/api/problems', problemsRouter);
+app.use('/api/attempts', attemptsRouter);
 
 // Root API info endpoint
 app.get('/api', (req, res) => {
@@ -48,7 +50,8 @@ app.get('/api', (req, res) => {
     status: 'operational',
     endpoints: {
       health: '/api/health',
-      problems: '/api/problems'
+      problems: '/api/problems',
+      attempts: '/api/attempts'
     }
   });
 });

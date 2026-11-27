@@ -6,11 +6,12 @@ const difficultyColors = {
   HARD: 'badge-hard'
 };
 
-export default function ProblemDetails({ problemIdOrSlug, onBack }) {
+export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractice }) {
   const [problem, setProblem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [practiceNotice, setPracticeNotice] = useState(false);
+  const [startingAttempt, setStartingAttempt] = useState(false);
+  const [attemptError, setAttemptError] = useState(null);
 
   useEffect(() => {
     setLoading(true);
@@ -35,6 +36,34 @@ export default function ProblemDetails({ problemIdOrSlug, onBack }) {
         setLoading(false);
       });
   }, [problemIdOrSlug]);
+
+  const handleStartPractice = async () => {
+    if (!problem) return;
+    setStartingAttempt(true);
+    setAttemptError(null);
+
+    try {
+      const res = await fetch(`/api/problems/${problem.id}/attempts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to start practice session.');
+      }
+
+      const attemptId = json.data.id;
+      if (onStartPractice) {
+        onStartPractice(attemptId);
+      }
+    } catch (err) {
+      console.error('Error starting practice session:', err);
+      setAttemptError(err.message);
+      setStartingAttempt(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -133,37 +162,19 @@ export default function ProblemDetails({ problemIdOrSlug, onBack }) {
           <div className="cta-action-row">
             <button
               className="btn btn-primary btn-large"
-              onClick={() => setPracticeNotice(true)}
+              onClick={handleStartPractice}
+              disabled={startingAttempt}
             >
-              Start Practice Session →
+              {startingAttempt ? 'Initializing Workspace...' : 'Start Practice Session →'}
             </button>
             <span className="cta-hint">
-              Free-form design submission with structured rubric feedback
+              Interactive low-level design workspace with persistent draft saving
             </span>
           </div>
 
-          {practiceNotice && (
-            <div className="practice-notice-banner">
-              <div className="notice-icon">🔨</div>
-              <div className="notice-content">
-                <h4>Practice Workspace Initializer</h4>
-                <p>
-                  You are ready to begin practicing <strong>{problem.title}</strong>!
-                  The interactive Learner Practice Workspace and Submission Engine will be
-                  activated in the next milestone (Command 05).
-                </p>
-                <div className="notice-steps">
-                  <span>1. Review Requirements (Completed)</span>
-                  <span>2. Initialize Attempt Session (Upcoming)</span>
-                  <span>3. Structured Submission & Rubric Eval (Upcoming)</span>
-                </div>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setPracticeNotice(false)}
-                >
-                  Dismiss
-                </button>
-              </div>
+          {attemptError && (
+            <div className="error-card" style={{ margin: '1rem 0 0 0', padding: '1rem' }}>
+              <p>Failed to initialize practice session: {attemptError}</p>
             </div>
           )}
         </div>

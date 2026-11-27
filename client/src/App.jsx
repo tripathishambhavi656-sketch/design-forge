@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import ProblemList from './components/ProblemList';
 import ProblemDetails from './components/ProblemDetails';
+import PracticeWorkspace from './components/PracticeWorkspace';
 import './App.css';
 
 function App() {
-  const [view, setView] = useState('catalog'); // 'catalog' | 'details'
+  const [view, setView] = useState('catalog'); // 'catalog' | 'details' | 'workspace'
   const [selectedProblemId, setSelectedProblemId] = useState(null);
+  const [currentAttemptId, setCurrentAttemptId] = useState(null);
 
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,9 +69,16 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleStartPractice = (attemptId) => {
+    setCurrentAttemptId(attemptId);
+    setView('workspace');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleBackToCatalog = () => {
     setView('catalog');
     setSelectedProblemId(null);
+    setCurrentAttemptId(null);
   };
 
   return (
@@ -107,6 +116,14 @@ function App() {
         {!loading && !error && view === 'details' && selectedProblemId && (
           <ProblemDetails
             problemIdOrSlug={selectedProblemId}
+            onBack={handleBackToCatalog}
+            onStartPractice={handleStartPractice}
+          />
+        )}
+
+        {!loading && !error && view === 'workspace' && currentAttemptId && (
+          <PracticeWorkspace
+            attemptId={currentAttemptId}
             onBack={handleBackToCatalog}
           />
         )}

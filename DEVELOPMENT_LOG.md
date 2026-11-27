@@ -139,5 +139,45 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`
 
 ### Commit Reference
-- Commit: `a6f191f` (`feat: add Design Forge problem catalog`)
+- Commit: `a6f191f` (`feat: add Design Forge problem catalog`), `046d81a` (`docs: record Milestone 04 commit reference in development log`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-27] — Milestone 05: Practice Session & Attempt Creation
+
+### Objectives
+- Implement attempt creation and persistent practice session lifecycle.
+- Add REST endpoints:
+  - `POST /api/problems/:problemId/attempts`: Idempotent practice session initializer.
+  - `GET /api/attempts/:attemptId`: Attempt status and problem retrieval.
+  - `PUT /api/attempts/:attemptId/draft`: Solution draft persistence and status transition.
+- Build interactive frontend Practice Workspace featuring:
+  - Sticky side-by-side problem specification reference panel (requirements checklist, constraints, rubrics).
+  - Multi-tabbed structured LLD solution editor (Requirements, Classes & Responsibilities, Interfaces & Relationships, Design Reasoning).
+  - Save status indicators (saving spinner, saved timestamp, unsaved indicator).
+  - Explicit Submission boundary modal clarifying that Command 06 enables the evaluation pipeline.
+- Write 8 focused integration tests covering attempt creation, idempotency, unknown problem 404s, draft updates, and state transition guards.
+
+### Architecture Decisions
+1. **Idempotent Attempt Initializer**: Calling `POST /api/problems/:problemId/attempts` checks for an existing active attempt (`STARTED` or `IN_PROGRESS`) for the current learner, returning it directly to prevent duplicate attempts on accidental double-clicks or page reloads.
+2. **Draft State Management**: Draft edits transition the attempt from `STARTED` to `IN_PROGRESS`. Attempts in terminal states (`SUBMITTED`, `COMPLETED`, `ABANDONED`) reject draft updates.
+3. **Structured Design Capture**: Four standardized LLD tabs guide the learner to systematically document all evidence needed for rubric evaluation.
+4. **Resilient Persistence**: `AttemptService` maintains an in-memory map with MySQL write-through when the database connection is live.
+
+### Artifacts Created or Updated
+- `server/src/domain/Attempt.js` (added `draftContent` and `saveDraft()`)
+- `server/src/services/attemptService.js` (attempt lifecycle and draft persistence)
+- `server/src/routes/problems.js` (added `POST /:problemId/attempts`)
+- `server/src/routes/attempts.js` (added `GET /:attemptId` and `PUT /:attemptId/draft`)
+- `server/src/index.js` (mounted `/api/attempts`)
+- `server/tests/attemptsApi.test.js` (8 test cases)
+- `client/src/components/ProblemDetails.jsx` (wired Start Practice action)
+- `client/src/components/PracticeWorkspace.jsx` (interactive LLD practice environment)
+- `client/src/App.jsx` (routed workspace view)
+- `client/src/App.css` (split workspace and editor styling)
+- `DEVELOPMENT_LOG.md`
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`

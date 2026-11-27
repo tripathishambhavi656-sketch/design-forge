@@ -30,6 +30,7 @@ class Attempt {
    * @param {string} params.learnerId
    * @param {number} [params.attemptNumber=1]
    * @param {string} [params.status=AttemptStatus.STARTED]
+   * @param {Object|null} [params.draftContent=null]
    * @param {Date|string} [params.startedAt]
    * @param {Date|string|null} [params.completedAt=null]
    * @param {Date|string} [params.createdAt]
@@ -41,6 +42,7 @@ class Attempt {
     learnerId,
     attemptNumber = 1,
     status = AttemptStatus.STARTED,
+    draftContent = null,
     startedAt = new Date(),
     completedAt = null,
     createdAt = new Date(),
@@ -51,6 +53,7 @@ class Attempt {
     this.learnerId = learnerId;
     this.attemptNumber = attemptNumber;
     this.status = status;
+    this.draftContent = draftContent;
     this.startedAt = new Date(startedAt);
     this.completedAt = completedAt ? new Date(completedAt) : null;
     this.createdAt = new Date(createdAt);
@@ -101,6 +104,24 @@ class Attempt {
     return this.status === AttemptStatus.STARTED || this.status === AttemptStatus.IN_PROGRESS;
   }
 
+  /**
+   * Saves or updates in-progress draft content and transitions status to IN_PROGRESS.
+   * @param {Object} content
+   */
+  saveDraft(content) {
+    if (!this.canSubmit()) {
+      throw new Error(`Cannot save draft for attempt in status "${this.status}". Only active attempts can be modified.`);
+    }
+    if (!content || typeof content !== 'object') {
+      throw new Error('Draft content must be a valid object.');
+    }
+    this.draftContent = content;
+    this.updatedAt = new Date();
+    if (this.status === AttemptStatus.STARTED) {
+      this.status = AttemptStatus.IN_PROGRESS;
+    }
+  }
+
   markInProgress() {
     this.transitionTo(AttemptStatus.IN_PROGRESS);
   }
@@ -128,6 +149,7 @@ class Attempt {
       learnerId: this.learnerId,
       attemptNumber: this.attemptNumber,
       status: this.status,
+      draftContent: this.draftContent || null,
       startedAt: this.startedAt.toISOString(),
       completedAt: this.completedAt ? this.completedAt.toISOString() : null,
       createdAt: this.createdAt.toISOString(),
