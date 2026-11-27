@@ -1,0 +1,20 @@
+{
+  "name": "design-forge",
+  "version": "1.0.0",
+  "description": "Design Forge — Low-Level Design (LLD) Practice Platform",
+  "private": true,
+  "scripts": {
+    "server": "npm.cmd --prefix server run dev",
+    "client": "npm.cmd --prefix client run dev",
+    "start": "npm.cmd --prefix server start",
+    "build:client": "npm.cmd --prefix client run build"
+  },
+  "keywords": [
+    "design-forge",
+    "low-level-design",
+    "lld",
+    "practice-platform"
+  ],
+  "author": "Design Forge Team",
+  "license": "MIT"
+}

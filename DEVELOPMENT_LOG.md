@@ -30,5 +30,35 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`: Initialized development log for architectural and progress tracking.
 
 ### Commit Reference
-- Commit: `67aa08e` (Root commit: `chore: initialize Design Forge project foundation`)
+- Commit: `67aa08e` (Root commit: `chore: initialize Design Forge project foundation`), `9c0c789` (docs: update development log)
 - Remote Push: No remote configured yet (local Git initialized)
+
+---
+
+## [2026-11-27] — Milestone 02: Architecture & Application Skeleton
+
+### Objectives
+- Establish a clean, monolithic application skeleton with strict separation of frontend, backend, and documentation.
+- Implement a minimal Express.js REST backend with a health check endpoint (`GET /api/health`).
+- Implement a minimal React + Vite frontend displaying a professional foundation screen with live backend connectivity.
+- Document architectural structure and core entity boundaries in `docs/ARCHITECTURE.md`.
+- Validate end-to-end local startup, API responses, and client bundling.
+
+### Architecture Decisions
+1. **Frontend Stack**: React 18 + Vite + JavaScript (no unnecessary framework bloat or complex boilerplate).
+2. **Backend Stack**: Node.js + Express.js REST API with CORS and JSON body-parsing middleware.
+3. **API Proxy**: Configured Vite development proxy routing `/api` requests to backend port 5000.
+4. **Domain Boundaries Prepared**: Architecture note formalizes six domain entities (`Problem`, `Attempt`, `Submission`, `Rubric`, `Evaluation`, `Feedback`) and specifies separation between deterministic validation and AI reasoning.
+5. **No Premature Complexity**: Deferred authentication, database schemas, problem submission forms, and AI prompts to subsequent dedicated milestones.
+
+### Artifacts Created or Updated
+- `server/package.json`, `server/src/index.js`, `server/.env.example`
+- `client/package.json`, `client/vite.config.js`, `client/index.html`, `client/src/main.jsx`, `client/src/App.jsx`, `client/src/App.css`, `client/src/index.css`
+- `package.json` (root monorepo development scripts)
+- `docs/ARCHITECTURE.md` (detailed architectural blueprint and domain model specifications)
+- `.env.example` (updated with MySQL and Express configuration placeholders)
+- `DEVELOPMENT_LOG.md` (updated for Milestone 02)
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Local Git initialized (no remote configured)
