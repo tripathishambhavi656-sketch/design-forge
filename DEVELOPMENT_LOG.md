@@ -103,5 +103,41 @@ This log records project milestones, architecture decisions, and version control
 - `package.json` & `server/package.json` (test scripts added)
 
 ### Commit Reference
-- Commit: `2ad7eab` (`feat: define Design Forge core domain model`)
+- Commit: `2ad7eab` (`feat: define Design Forge core domain model`), `db31dbc` (`docs: record Milestone 03 commit reference in development log`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-27] — Milestone 04: Problem Catalog & Explorer
+
+### Objectives
+- Implement problem discovery and selection workflow for Design Forge.
+- Build curated problem seed catalog featuring 3 core LLD problems (Parking Lot System, Elevator System, Vending Machine).
+- Build REST API endpoints: `GET /api/problems` and `GET /api/problems/:idOrSlug`.
+- Build React Problem Explorer frontend with difficulty filters (`ALL`, `EASY`, `MEDIUM`, `HARD`), problem cards, loading/error states, and detailed problem viewer.
+- Provide clear Next-Step "Start Practice" workflow initializer notice indicating that Command 05 activates the interactive workspace.
+- Write unit & integration tests covering problem catalog retrieval, single problem lookup, case-insensitivity, and 404 error handling.
+
+### Architecture Decisions
+1. **Catalog Resilience**: `ProblemService` queries MySQL when online and seamlessly falls back to validated in-memory `seedProblems` when MySQL is offline, sorted consistently by difficulty (`EASY` → `MEDIUM` → `HARD`).
+2. **Case-Insensitive Slugs**: Endpoints accept both unique IDs (`prob-001`) and human-readable slugs (`parking-lot-system`) for ergonomic client routing.
+3. **Component Modularity**: Extracted `Header`, `ProblemCard`, `ProblemList`, and `ProblemDetails` components cleanly without heavy external UI dependencies.
+4. **Transparent Learner Boundary**: "Start Practice" action clearly displays upcoming attempt activation rather than prematurely generating mock attempts.
+
+### Artifacts Created or Updated
+- `server/src/data/seedProblems.js`
+- `server/src/services/problemService.js`
+- `server/src/routes/problems.js`
+- `server/src/index.js` (mounted `/api/problems`)
+- `server/tests/problemsApi.test.js` (7 test cases)
+- `client/src/components/Header.jsx`
+- `client/src/components/ProblemCard.jsx`
+- `client/src/components/ProblemList.jsx`
+- `client/src/components/ProblemDetails.jsx`
+- `client/src/App.jsx`
+- `client/src/App.css`
+- `DEVELOPMENT_LOG.md`
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`

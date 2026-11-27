@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const { testDbConnection } = require('./database/db');
+const problemsRouter = require('./routes/problems');
 
 // Load environment variables
 dotenv.config();
@@ -36,6 +37,9 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
+// Mount problem catalog routes
+app.use('/api/problems', problemsRouter);
+
 // Root API info endpoint
 app.get('/api', (req, res) => {
   res.status(200).json({
@@ -43,7 +47,8 @@ app.get('/api', (req, res) => {
     description: 'REST API backend for Low-Level Design (LLD) practice and evaluation',
     status: 'operational',
     endpoints: {
-      health: '/api/health'
+      health: '/api/health',
+      problems: '/api/problems'
     }
   });
 });
