@@ -6,6 +6,13 @@ const difficultyColors = {
   HARD: 'badge-hard'
 };
 
+const statusColors = {
+  COMPLETED: 'status-completed',
+  IN_PROGRESS: 'status-in-progress',
+  STARTED: 'status-started',
+  ABANDONED: 'status-abandoned'
+};
+
 export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractice }) {
   const [problem, setProblem] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -13,6 +20,11 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
   const [startingAttempt, setStartingAttempt] = useState(false);
   const [attemptError, setAttemptError] = useState(null);
 
+  // Attempt History state
+  const [attempts, setAttempts] = useState([]);
+  const [loadingAttempts, setLoadingAttempts] = useState(false);
+
+  // Fetch problem specification
   useEffect(() => {
     setLoading(true);
     setError(null);
@@ -26,6 +38,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
       .then((json) => {
         if (json.success && json.data) {
           setProblem(json.data);
+          loadAttemptHistory(json.data.id);
         } else {
           throw new Error(json.error || 'Problem details unavailable');
         }
@@ -37,7 +50,23 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
       });
   }, [problemIdOrSlug]);
 
-  const handleStartPractice = async () => {
+  const loadAttemptHistory = (problemId) => {
+    setLoadingAttempts(true);
+    fetch(`/api/problems/${problemId}/attempts`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && Array.isArray(json.data)) {
+          setAttempts(json.data);
+        }
+        setLoadingAttempts(false);
+      })
+      .catch((err) => {
+        console.warn('Failed to fetch attempt history:', err);
+        setLoadingAttempts(false);
+      });
+  };
+
+  const handleStartPractice = async (forceNew = false) => {
     if (!problem) return;
     setStartingAttempt(true);
     setAttemptError(null);
@@ -46,7 +75,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
       const res = await fetch(`/api/problems/${problem.id}/attempts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+        body: JSON.stringify({ forceNew })
       });
 
       const json = await res.json();
@@ -92,6 +121,11 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
     );
   }
 
+  const activeAttempt = attempts.find(
+    (a) => a.status === 'STARTED' || a.status === 'IN_PROGRESS'
+  );
+  const completedAttempts = attempts.filter((a) => a.status === 'COMPLETED');
+
   return (
     <div className="details-container">
       <div className="details-header-nav">
@@ -112,6 +146,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
           <p className="details-lead">{problem.description}</p>
         </div>
 
+        {/* Functional Requirements */}
         <section className="details-section">
           <h3 className="section-title">
             <span className="icon">📋</span> Functional Requirements
@@ -126,6 +161,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
           </ul>
         </section>
 
+        {/* Technical Constraints */}
         {problem.constraints && problem.constraints.length > 0 && (
           <section className="details-section">
             <h3 className="section-title">
@@ -142,6 +178,7 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
           </section>
         )}
 
+        {/* Evaluation Rubrics Preview */}
         {problem.evaluationRubrics && problem.evaluationRubrics.length > 0 && (
           <section className="details-section">
             <h3 className="section-title">
@@ -158,17 +195,136 @@ export default function ProblemDetails({ problemIdOrSlug, onBack, onStartPractic
           </section>
         )}
 
+        {/* Attempt History Section */}
+        <section className="details-section history-section">
+          <div className="history-section-header">
+            <h3 className="section-title">
+              <span className="icon">📜</span> Attempt History & Iterations ({attempts.length})
+            </h3>
+            {attempts.length > 0 && (
+              <span className="history-subtitle">
+                Track how your design decisions evolve across practice attempts
+              </span>
+            )}
+          </div>
+
+          {loadingAttempts && (
+            <div className="history-loading">
+              <span className="mini-spinner"></span> Loading previous attempt records...
+            </div>
+          )}
+
+          {!loadingAttempts && attempts.length === 0 && (
+            <div className="history-empty-box">
+              <p>You haven't attempted this problem yet.</p>
+              <small>Click "Start Practice Session" below to initialize Attempt #1.</small>
+            </div>
+          )}
+
+          {!loadingAttempts && attempts.length > 0 && (
+            <div className="attempts-history-list">
+              {attempts.map((att) => {
+                const isCompleted = att.status === 'COMPLETED';
+                const hasScore = att.evaluation && att.evaluation.overallScore !== null;
+                const score = hasScore ? Math.round(att.evaluation.overallScore) : null;
+
+                return (
+                  <div key={att.id} className="history-attempt-card">
+                    <div className="attempt-card-main">
+                      <div className="attempt-header-row">
+                        <span className="attempt-num-badge">Attempt #{att.attemptNumber}</span>
+                        <span className={`status-pill ${statusColors[att.status] || 'status-started'}`}>
+                          {att.status.replace(/_/g, ' ')}
+                        </span>
+                        {hasScore && (
+                          <span
+                            className={`score-pill ${
+                              score >= 80 ? 'score-high' : score >= 60 ? 'score-mid' : 'score-low'
+                            }`}
+                          >
+                            Score: {score}/100
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="attempt-details-row">
+                        <span className="timestamp">
+                          Started: {new Date(att.startedAt).toLocaleDateString()} at{' '}
+                          {new Date(att.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        {att.completedAt && (
+                          <span className="timestamp">
+                            · Completed: {new Date(att.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
+                      </div>
+
+                      {att.evaluation?.summary && (
+                        <p className="attempt-summary-snippet">
+                          "{att.evaluation.summary}"
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="attempt-card-action">
+                      {isCompleted ? (
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => onStartPractice(att.id)}
+                        >
+                          Review Evaluation →
+                        </button>
+                      ) : (
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={() => onStartPractice(att.id)}
+                        >
+                          Continue Draft →
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* CTA Container with Retry Flow */}
         <div className="cta-container">
           <div className="cta-action-row">
-            <button
-              className="btn btn-primary btn-large"
-              onClick={handleStartPractice}
-              disabled={startingAttempt}
-            >
-              {startingAttempt ? 'Initializing Workspace...' : 'Start Practice Session →'}
-            </button>
+            {activeAttempt ? (
+              <>
+                <button
+                  className="btn btn-primary btn-large"
+                  onClick={() => onStartPractice(activeAttempt.id)}
+                  disabled={startingAttempt}
+                >
+                  Continue Attempt #{activeAttempt.attemptNumber} →
+                </button>
+                <button
+                  className="btn btn-secondary btn-large"
+                  onClick={() => handleStartPractice(true)}
+                  disabled={startingAttempt}
+                >
+                  + Start Fresh Attempt (Retry)
+                </button>
+              </>
+            ) : (
+              <button
+                className="btn btn-primary btn-large"
+                onClick={() => handleStartPractice(false)}
+                disabled={startingAttempt}
+              >
+                {startingAttempt
+                  ? 'Initializing Workspace...'
+                  : attempts.length > 0
+                  ? `Start New Attempt #${attempts.length + 1} (Retry) →`
+                  : 'Start Practice Session →'}
+              </button>
+            )}
             <span className="cta-hint">
-              Interactive low-level design workspace with persistent draft saving
+              Iterative LLD practice: review rubric weaknesses and refine design abstractions
             </span>
           </div>
 

@@ -222,5 +222,41 @@ This log records project milestones, architecture decisions, and version control
 - `DEVELOPMENT_LOG.md`
 
 ### Commit Reference
-- Commit: `8735334` (`feat: implement submission and explainable evaluation pipeline`)
+- Commit: `8735334` (`feat: implement submission and explainable evaluation pipeline`), `4f85397` (`docs: record Milestone 06 commit reference in development log`)
 - Remote Push: Verified pushed to `origin/main` on GitHub
+
+---
+
+## [2026-11-27] — Milestone 07: Attempt History, Submission Review & Retry
+
+### Objectives
+- Implement persisted attempt history, historical submission review, and multi-attempt retry loop.
+- Extend backend APIs:
+  - `GET /api/problems/:problemId/attempts`: Returns ordered list of attempts for a problem with evaluation scores and summaries.
+  - `POST /api/problems/:problemId/attempts` (`forceNew=true`): Creates a fresh retry attempt incrementing `attemptNumber` while preserving all previous attempts.
+  - `GET /api/attempts/:attemptId`: Enriched to return the full attempt record, problem specification, submitted solution, and evaluation report.
+  - `submissionService.getSubmissionByAttemptId`: Enables quick lookup of past submitted solutions.
+- Enhance frontend Problem Details and Evaluation views:
+  - Added "Attempt History & Iterations" card list in `ProblemDetails` showing attempt number, status badge (`COMPLETED`, `IN_PROGRESS`, `STARTED`), overall score, timestamps, and direct "Review Evaluation" or "Continue Draft" actions.
+  - Added smart action buttons: "Continue Attempt #X" (if draft active) vs "Start Fresh Attempt (Retry)".
+  - Integrated "Try Again (New Iteration)" in `EvaluationReport` to immediately trigger Attempt #2 creation and navigate directly into the practice editor.
+- Write 5 comprehensive integration tests covering history retrieval, attempt ordering, retry creation, and historical evaluation review.
+
+### Architecture Decisions
+1. **Preservation of Attempt Lineage**: Retries never mutate or overwrite previous attempt records or their evaluation feedback. Each retry increments `attemptNumber`, maintaining a full chronological audit trail of learning progression.
+2. **In-Flight vs New Retry Distinction**: Visiting a problem with an active draft (`STARTED` or `IN_PROGRESS`) allows continuing that draft without creating orphaned attempts, while an explicit retry (`forceNew=true`) allocates a fresh attempt.
+3. **Persisted History Sourcing**: Attempt history queries database and memory stores rather than transient frontend state, ensuring consistency across browser sessions.
+
+### Artifacts Created or Updated
+- `server/src/services/attemptService.js` (added `getAttemptsForProblem`, `forceNew` support, and evaluation enrichment)
+- `server/src/services/submissionService.js` (added `getSubmissionByAttemptId`)
+- `server/src/routes/problems.js` (added `GET /:problemId/attempts` and `forceNew` handling in `POST`)
+- `server/src/routes/attempts.js` (enriched `GET /:attemptId` with evaluation & submission)
+- `server/tests/attemptHistory.test.js` (5 test cases)
+- `client/src/components/ProblemDetails.jsx` (added attempt history list and retry actions)
+- `client/src/App.css` (history card styling, status badges, and responsive layout)
+- `DEVELOPMENT_LOG.md`
+
+### Commit Reference
+- Commit: Pending milestone commit
+- Remote Push: Upstream tracking `origin/main`

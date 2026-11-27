@@ -28,7 +28,9 @@ router.get('/:attemptId', async (req, res, next) => {
     res.status(200).json({
       success: true,
       data: data.attempt,
-      problem: data.problem
+      problem: data.problem,
+      evaluation: data.evaluation || null,
+      submission: data.submission || null
     });
   } catch (error) {
     next(error);

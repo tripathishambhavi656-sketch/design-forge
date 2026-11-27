@@ -191,6 +191,21 @@ class SubmissionService {
     const evaluation = this.evaluationsStore.get(attemptId);
     return evaluation ? evaluation.toJSON() : null;
   }
+
+  /**
+   * Retrieves submission for a given attempt.
+   * @param {string} attemptId
+   * @returns {Promise<Object|null>}
+   */
+  async getSubmissionByAttemptId(attemptId) {
+    if (!attemptId) return null;
+    for (const sub of this.submissionsStore.values()) {
+      if (sub.attemptId === attemptId) {
+        return sub.toJSON();
+      }
+    }
+    return null;
+  }
 }
 
 module.exports = new SubmissionService();

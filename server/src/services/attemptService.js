@@ -16,14 +16,16 @@ class AttemptService {
 
   /**
    * Starts a new practice attempt for a learner on a given problem.
-   * If an active attempt (STARTED or IN_PROGRESS) already exists for this learner and problem,
-   * it returns the existing active attempt to prevent duplicate attempts.
+   * If forceNew is false and an active attempt (STARTED or IN_PROGRESS) already exists,
+   * returns the existing active attempt to prevent duplicate attempts.
+   * If forceNew is true, creates a new numbered attempt session.
    * @param {Object} params
    * @param {string} params.problemIdOrSlug
    * @param {string} [params.learnerId='guest_learner']
+   * @param {boolean} [params.forceNew=false]
    * @returns {Promise<Object>} The created or active attempt and problem summary
    */
-  async createAttempt({ problemIdOrSlug, learnerId = 'guest_learner' }) {
+  async createAttempt({ problemIdOrSlug, learnerId = 'guest_learner', forceNew = false }) {
     if (!problemIdOrSlug || typeof problemIdOrSlug !== 'string') {
       throw new Error('Problem identifier is required.');
     }
@@ -36,14 +38,16 @@ class AttemptService {
     const canonicalProblemId = problem.id;
     const sanitizedLearnerId = (learnerId || 'guest_learner').trim();
 
-    // Check for existing active attempt (idempotency check)
-    const existingActive = await this.findActiveAttempt(canonicalProblemId, sanitizedLearnerId);
-    if (existingActive) {
-      return {
-        isNew: false,
-        attempt: existingActive.toJSON(),
-        problem
-      };
+    // Check for existing active attempt (idempotency check) unless explicitly forced
+    if (!forceNew) {
+      const existingActive = await this.findActiveAttempt(canonicalProblemId, sanitizedLearnerId);
+      if (existingActive) {
+        return {
+          isNew: false,
+          attempt: existingActive.toJSON(),
+          problem
+        };
+      }
     }
 
     // Determine attempt number
@@ -145,11 +149,102 @@ class AttemptService {
     }
 
     const problem = await problemService.getProblemByIdOrSlug(attempt.problemId);
+    const subService = require('./submissionService');
+    const evaluation = await subService.getEvaluationByAttemptId(attempt.id);
+    const submission = await subService.getSubmissionByAttemptId(attempt.id);
 
     return {
       attempt: attempt.toJSON(),
-      problem
+      problem,
+      evaluation,
+      submission
     };
+  }
+
+  /**
+   * Retrieves all attempts for a given problem and learner, ordered by attemptNumber descending.
+   * Enriches each attempt with an evaluation summary if completed.
+   * @param {string} problemIdOrSlug
+   * @param {string} [learnerId='guest_learner']
+   * @returns {Promise<Object[]>}
+   */
+  async getAttemptsForProblem(problemIdOrSlug, learnerId = 'guest_learner') {
+    if (!problemIdOrSlug || typeof problemIdOrSlug !== 'string') {
+      return [];
+    }
+    const problem = await problemService.getProblemByIdOrSlug(problemIdOrSlug);
+    if (!problem) return [];
+
+    const canonicalProblemId = problem.id;
+    const sanitizedLearnerId = (learnerId || 'guest_learner').trim();
+
+    const attemptsList = [];
+    const seenIds = new Set();
+
+    for (const attempt of this.attemptsStore.values()) {
+      if (attempt.problemId === canonicalProblemId && attempt.learnerId === sanitizedLearnerId) {
+        attemptsList.push(attempt);
+        seenIds.add(attempt.id);
+      }
+    }
+
+    try {
+      const dbHealth = await testDbConnection();
+      if (dbHealth.isConnected) {
+        const pool = getPool();
+        const [rows] = await pool.query(
+          `SELECT * FROM attempts WHERE problem_id = ? AND learner_id = ? ORDER BY attempt_number DESC`,
+          [canonicalProblemId, sanitizedLearnerId]
+        );
+        if (rows && rows.length > 0) {
+          for (const row of rows) {
+            if (!seenIds.has(row.id)) {
+              const att = new Attempt({
+                id: row.id,
+                problemId: row.problem_id,
+                learnerId: row.learner_id,
+                attemptNumber: row.attempt_number,
+                status: row.status,
+                draftContent: typeof row.draft_content === 'string' ? JSON.parse(row.draft_content) : row.draft_content,
+                startedAt: row.started_at,
+                completedAt: row.completed_at,
+                createdAt: row.created_at,
+                updatedAt: row.updated_at
+              });
+              attemptsList.push(att);
+              seenIds.add(att.id);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('MySQL lookup failed in getAttemptsForProblem:', err.message);
+    }
+
+    // Sort by attemptNumber DESC (latest first)
+    attemptsList.sort((a, b) => b.attemptNumber - a.attemptNumber);
+
+    // Enrich with evaluation summary
+    const subService = require('./submissionService');
+    const enriched = await Promise.all(
+      attemptsList.map(async (att) => {
+        const json = att.toJSON();
+        const evaluation = await subService.getEvaluationByAttemptId(att.id);
+        return {
+          ...json,
+          evaluation: evaluation
+            ? {
+                overallScore: evaluation.overallScore,
+                status: evaluation.status,
+                summary: evaluation.summary,
+                evaluatedAt: evaluation.evaluatedAt
+              }
+            : null
+        };
+      })
+    );
+
+    return enriched;
   }
 
   /**
