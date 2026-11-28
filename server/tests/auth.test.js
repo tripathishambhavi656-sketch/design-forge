@@ -310,4 +310,98 @@ describe('Backend Authentication & User-Specific Ownership', () => {
       server.close();
     }
   });
+
+  it('should verify Milestone 5: complete persistent user flow (register -> practice -> dashboard -> restart/relogin -> history preserved)', async () => {
+    const server = app.listen(0);
+    const port = server.address().port;
+    const persistUserEmail = `persist_${Date.now()}@example.com`;
+    const persistUserPassword = 'PersistPassword123!';
+
+    try {
+      // 1. User registers
+      const regRes = await fetch(`http://127.0.0.1:${port}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Persistence Learner',
+          email: persistUserEmail,
+          password: persistUserPassword
+        })
+      });
+      assert.equal(regRes.status, 201);
+      const regJson = await regRes.json();
+      const userToken = regJson.data.token;
+      const registeredUserId = regJson.data.user.id;
+
+      // 2. User starts a practice attempt
+      const attemptRes = await fetch(`http://127.0.0.1:${port}/api/problems/parking-lot-system/attempts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${userToken}`
+        },
+        body: JSON.stringify({})
+      });
+      assert.equal(attemptRes.status, 201);
+      const attemptJson = await attemptRes.json();
+      const userAttemptId = attemptJson.data.id;
+      assert.equal(attemptJson.data.learnerId, registeredUserId);
+
+      // 3. User saves a draft
+      const draftRes = await fetch(`http://127.0.0.1:${port}/api/attempts/${userAttemptId}/draft`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${userToken}`
+        },
+        body: JSON.stringify({
+          draftContent: {
+            requirementsUnderstanding: 'Multi-floor parking lot with persistent learner history validation.',
+            classesAndResponsibilities: 'ParkingLot, Floor, Spot, Ticket.',
+            relationshipsAndInterfaces: 'IParkingStrategy defines allocation.',
+            designReasoning: 'Strategy pattern ensures flexible algorithm swapping.'
+          }
+        })
+      });
+      assert.equal(draftRes.status, 200);
+
+      // 4. User opens Dashboard and sees the active attempt
+      const dashRes1 = await fetch(`http://127.0.0.1:${port}/api/auth/dashboard`, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+      assert.equal(dashRes1.status, 200);
+      const dashJson1 = await dashRes1.json();
+      assert.equal(dashJson1.data.stats.totalAttempts, 1);
+      assert.equal(dashJson1.data.recentAttempts[0].id, userAttemptId);
+
+      // 5. User logs out
+      const logoutRes = await fetch(`http://127.0.0.1:${port}/api/auth/logout`, { method: 'POST' });
+      assert.equal(logoutRes.status, 200);
+
+      // 6. User logs back in
+      const loginRes = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: persistUserEmail,
+          password: persistUserPassword
+        })
+      });
+      assert.equal(loginRes.status, 200);
+      const loginJson = await loginRes.json();
+      const newSessionToken = loginJson.data.token;
+
+      // 7. Verify the same practice history and attempt are still visible in the dashboard
+      const dashRes2 = await fetch(`http://127.0.0.1:${port}/api/auth/dashboard`, {
+        headers: { Authorization: `Bearer ${newSessionToken}` }
+      });
+      assert.equal(dashRes2.status, 200);
+      const dashJson2 = await dashRes2.json();
+      assert.equal(dashJson2.data.stats.totalAttempts, 1);
+      assert.equal(dashJson2.data.recentAttempts[0].id, userAttemptId);
+      assert.equal(dashJson2.data.recentAttempts[0].problemTitle, 'Design a Multi-Floor Parking Lot System');
+    } finally {
+      server.close();
+    }
+  });
 });
