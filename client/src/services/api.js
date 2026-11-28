@@ -13,8 +13,50 @@ export function apiUrl(path) {
 }
 
 /**
- * Retrieves or initializes a persistent learner identifier from localStorage.
- * Ensures the learner's attempts and practice history persist across browser reloads.
+ * Authentication token storage helpers
+ */
+export function getAuthToken() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  return window.localStorage.getItem('design_forge_auth_token') || null;
+}
+
+export function setAuthToken(token) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (token) {
+    window.localStorage.setItem('design_forge_auth_token', token);
+  } else {
+    window.localStorage.removeItem('design_forge_auth_token');
+  }
+}
+
+export function getStoredUser() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem('design_forge_auth_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function setStoredUser(user) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (user) {
+    window.localStorage.setItem('design_forge_auth_user', JSON.stringify(user));
+  } else {
+    window.localStorage.removeItem('design_forge_auth_user');
+  }
+}
+
+export function clearAuth() {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  window.localStorage.removeItem('design_forge_auth_token');
+  window.localStorage.removeItem('design_forge_auth_user');
+}
+
+/**
+ * Retrieves or initializes a persistent guest learner identifier from localStorage.
+ * Ensures guest practice sessions remain consistent.
  */
 export function getLearnerId() {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -29,14 +71,21 @@ export function getLearnerId() {
 }
 
 /**
- * Returns standardized headers including x-learner-id for persistence.
+ * Returns standardized headers including Authorization Bearer and x-learner-id.
  */
 export function getApiHeaders(additional = {}) {
-  return {
+  const token = getAuthToken();
+  const headers = {
     'Content-Type': 'application/json',
     'x-learner-id': getLearnerId(),
     ...additional
   };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  return headers;
 }
 
 export default apiUrl;

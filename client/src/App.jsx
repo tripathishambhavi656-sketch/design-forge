@@ -3,11 +3,13 @@ import Header from './components/Header';
 import ProblemList from './components/ProblemList';
 import ProblemDetails from './components/ProblemDetails';
 import PracticeWorkspace from './components/PracticeWorkspace';
-import { apiUrl } from './services/api';
+import Dashboard from './components/Dashboard';
+import AuthModal from './components/AuthModal';
+import { apiUrl, getApiHeaders, getStoredUser, setStoredUser, clearAuth, getAuthToken } from './services/api';
 import './App.css';
 
 function App() {
-  const [view, setView] = useState('catalog'); // 'catalog' | 'details' | 'workspace'
+  const [view, setView] = useState('catalog'); // 'catalog' | 'details' | 'workspace' | 'dashboard'
   const [selectedProblemId, setSelectedProblemId] = useState(null);
   const [currentAttemptId, setCurrentAttemptId] = useState(null);
 
@@ -15,11 +17,10 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const [apiStatus, setApiStatus] = useState({
-    loading: true,
-    connected: false,
-    error: null
-  });
+  // Authentication State
+  const [user, setUser] = useState(getStoredUser());
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState('login'); // 'login' | 'register'
 
   const fetchProblems = () => {
     setLoading(true);
@@ -45,24 +46,69 @@ function App() {
       });
   };
 
-  const checkHealth = () => {
-    fetch(apiUrl('/api/health'))
+  // Verify and refresh current authenticated session
+  const verifySession = () => {
+    const token = getAuthToken();
+    if (!token) {
+      setUser(null);
+      return;
+    }
+
+    fetch(apiUrl('/api/auth/me'), {
+      headers: getApiHeaders()
+    })
       .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          clearAuth();
+          setUser(null);
+          return null;
+        }
         return res.json();
       })
-      .then(() => {
-        setApiStatus({ loading: false, connected: true, error: null });
+      .then((json) => {
+        if (json && json.success && json.data?.user) {
+          setUser(json.data.user);
+          setStoredUser(json.data.user);
+        }
       })
-      .catch((err) => {
-        setApiStatus({ loading: false, connected: false, error: err.message });
+      .catch(() => {
+        // Network fallback: keep stored user if offline
       });
   };
 
   useEffect(() => {
-    checkHealth();
+    verifySession();
     fetchProblems();
   }, []);
+
+  const handleOpenLogin = () => {
+    setAuthModalMode('login');
+    setAuthModalOpen(true);
+  };
+
+  const handleOpenRegister = () => {
+    setAuthModalMode('register');
+    setAuthModalOpen(true);
+  };
+
+  const handleAuthSuccess = (authenticatedUser) => {
+    setUser(authenticatedUser);
+    setAuthModalOpen(false);
+  };
+
+  const handleLogout = () => {
+    fetch(apiUrl('/api/auth/logout'), { method: 'POST' }).catch(() => {});
+    clearAuth();
+    setUser(null);
+    if (view === 'dashboard') {
+      setView('catalog');
+    }
+  };
+
+  const handleOpenDashboard = () => {
+    setView('dashboard');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleSelectProblem = (idOrSlug) => {
     setSelectedProblemId(idOrSlug);
@@ -76,6 +122,12 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenAttempt = (attemptId) => {
+    setCurrentAttemptId(attemptId);
+    setView('workspace');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleBackToCatalog = () => {
     setView('catalog');
     setSelectedProblemId(null);
@@ -84,17 +136,25 @@ function App() {
 
   return (
     <div className="app-container">
-      <Header apiStatus={apiStatus} />
+      <Header
+        user={user}
+        currentView={view}
+        onOpenLogin={handleOpenLogin}
+        onOpenRegister={handleOpenRegister}
+        onOpenDashboard={handleOpenDashboard}
+        onGoHome={handleBackToCatalog}
+        onLogout={handleLogout}
+      />
 
       <main className="main-content">
-        {loading && (
+        {loading && view === 'catalog' && (
           <div className="loading-state">
             <div className="spinner"></div>
             <p>Loading Design Forge problem catalog...</p>
           </div>
         )}
 
-        {error && !loading && (
+        {error && !loading && view === 'catalog' && (
           <div className="error-card">
             <h3>Unable to Load Problem Catalog</h3>
             <p>{error}</p>
@@ -114,7 +174,7 @@ function App() {
           />
         )}
 
-        {!loading && !error && view === 'details' && selectedProblemId && (
+        {view === 'details' && selectedProblemId && (
           <ProblemDetails
             problemIdOrSlug={selectedProblemId}
             onBack={handleBackToCatalog}
@@ -122,10 +182,19 @@ function App() {
           />
         )}
 
-        {!loading && !error && view === 'workspace' && currentAttemptId && (
+        {view === 'workspace' && currentAttemptId && (
           <PracticeWorkspace
             attemptId={currentAttemptId}
             onBack={handleBackToCatalog}
+          />
+        )}
+
+        {view === 'dashboard' && user && (
+          <Dashboard
+            user={user}
+            onSelectProblem={handleSelectProblem}
+            onOpenAttempt={handleOpenAttempt}
+            onBackToCatalog={handleBackToCatalog}
           />
         )}
       </main>
@@ -139,6 +208,13 @@ function App() {
           </p>
         </div>
       </footer>
+
+      <AuthModal
+        isOpen={authModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={handleAuthSuccess}
+      />
     </div>
   );
 }
