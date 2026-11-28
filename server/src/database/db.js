@@ -2,6 +2,7 @@
  * Database Connection Module
  * Provides a resilient MySQL connection pool using mysql2/promise with environment variables.
  * Designed to gracefully report connection status without terminating the process if MySQL is offline.
+ * Supports secure TLS connections for TiDB Cloud Starter (DB_SSL=true) while preserving local MySQL compatibility.
  */
 
 const path = require('path');
@@ -17,7 +18,9 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config();
 
 function getDbConfig() {
-  return {
+  const isSsl = String(process.env.DB_SSL || '').trim().toLowerCase() === 'true' || process.env.DB_SSL === '1';
+
+  const config = {
     host: process.env.DB_HOST || '127.0.0.1',
     port: parseInt(process.env.DB_PORT || '3306', 10),
     user: process.env.DB_USER || 'root',
@@ -27,6 +30,15 @@ function getDbConfig() {
     connectionLimit: 10,
     queueLimit: 0
   };
+
+  if (isSsl) {
+    config.ssl = {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true
+    };
+  }
+
+  return config;
 }
 
 let pool = null;
@@ -38,11 +50,19 @@ function getPool() {
   return pool;
 }
 
+async function closePool() {
+  if (pool) {
+    await pool.end();
+    pool = null;
+  }
+}
+
 let isInitialized = false;
 
 /**
  * Ensures MySQL database and tables exist if MySQL server is reachable.
  * Automatically executes schema and seed migrations idempotently.
+ * Gracefully handles permission boundaries on cloud database providers like TiDB Cloud.
  */
 async function ensureDatabaseInitialized() {
   if (isInitialized) return;
@@ -50,27 +70,39 @@ async function ensureDatabaseInitialized() {
   let rootConn = null;
 
   try {
-    // Connect to MySQL server without database to create database if missing
-    rootConn = await mysql.createConnection({
-      host: config.host,
-      port: config.port,
-      user: config.user,
-      password: config.password
-    });
+    // 1. Attempt to create database if user has sufficient privileges
+    try {
+      const serverConnConfig = {
+        host: config.host,
+        port: config.port,
+        user: config.user,
+        password: config.password,
+        ...(config.ssl ? { ssl: config.ssl } : {})
+      };
+      rootConn = await mysql.createConnection(serverConnConfig);
+      await rootConn.query(
+        `CREATE DATABASE IF NOT EXISTS \`${config.database}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+    } catch (createDbErr) {
+      // If user lacks permission to create database or host enforces direct database connections,
+      // silently proceed to connect directly to config.database
+    } finally {
+      if (rootConn) {
+        try {
+          await rootConn.end();
+        } catch (e) {}
+        rootConn = null;
+      }
+    }
 
-    await rootConn.query(
-      `CREATE DATABASE IF NOT EXISTS \`${config.database}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-    );
-    await rootConn.end();
-    rootConn = null;
-
-    // Connect to target database and check if tables exist
+    // 2. Connect directly to target database and check if tables exist
     const dbConn = await mysql.createConnection({
       host: config.host,
       port: config.port,
       user: config.user,
       password: config.password,
-      database: config.database
+      database: config.database,
+      ...(config.ssl ? { ssl: config.ssl } : {})
     });
 
     const [tables] = await dbConn.query('SHOW TABLES');
@@ -139,13 +171,14 @@ async function testDbConnection() {
     const [rows] = await currentPool.query('SELECT 1 + 1 AS result');
     return {
       isConnected: true,
-      message: `Successfully connected to MySQL database "${config.database}" on ${config.host}:${config.port}.`
+      message: `Successfully connected to MySQL database "${config.database}" on ${config.host}:${config.port}${config.ssl ? ' (TLS/SSL)' : ''}.`
     };
   } catch (error) {
+    const sanitizedError = (error.message || '').replace(new RegExp(config.password || '___none___', 'g'), '***');
     return {
       isConnected: false,
-      message: `MySQL database is currently unreachable on ${config.host}:${config.port}. Operating in resilient in-memory mode. (Note: Data in memory mode will not survive process restarts).`,
-      error: error.message
+      message: `MySQL database is currently unreachable on ${config.host}:${config.port}${config.ssl ? ' (TLS/SSL)' : ''}. Operating in resilient in-memory mode. (Note: Data in memory mode will not survive process restarts).`,
+      error: sanitizedError
     };
   }
 }
@@ -162,8 +195,12 @@ async function executeQuery(sql, params = []) {
 
 module.exports = {
   getPool,
+  closePool,
   testDbConnection,
   ensureDatabaseInitialized,
   executeQuery,
-  dbConfig: getDbConfig()
+  getDbConfig,
+  get dbConfig() {
+    return getDbConfig();
+  }
 };
