@@ -13,7 +13,17 @@ class AuthService {
   }
 
   getJwtSecret() {
-    return process.env.JWT_SECRET || 'design_forge_jwt_dev_secret_change_in_prod';
+    const secret = process.env.JWT_SECRET;
+    if (process.env.NODE_ENV === 'production') {
+      if (!secret || secret.trim() === '' || secret === 'design_forge_jwt_dev_secret_change_in_prod') {
+        throw new Error(
+          'FATAL: JWT_SECRET environment variable is missing, empty, or using an insecure default in production. ' +
+          'Configure a secure, random JWT_SECRET in your production environment settings before starting the server.'
+        );
+      }
+      return secret;
+    }
+    return secret || (process.env.NODE_ENV === 'test' ? 'design_forge_test_jwt_secret_key' : 'design_forge_jwt_dev_secret_change_in_prod');
   }
 
   generateToken(user) {

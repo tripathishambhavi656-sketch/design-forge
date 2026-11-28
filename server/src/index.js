@@ -9,6 +9,18 @@ const authRouter = require('./routes/auth');
 // Load environment variables
 dotenv.config();
 
+// Ensure production authentication cannot start with a predictable or missing secret
+if (process.env.NODE_ENV === 'production') {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.trim() === '' || secret === 'design_forge_jwt_dev_secret_change_in_prod') {
+    console.error('FATAL: JWT_SECRET environment variable is missing, empty, or using an insecure default in production.');
+    console.error('Configure a secure, random JWT_SECRET in your production environment settings before starting the server.');
+    if (require.main === module) {
+      process.exit(1);
+    }
+  }
+}
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 

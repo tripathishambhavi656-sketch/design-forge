@@ -64,8 +64,8 @@ let isInitialized = false;
  * Automatically executes schema and seed migrations idempotently.
  * Gracefully handles permission boundaries on cloud database providers like TiDB Cloud.
  */
-async function ensureDatabaseInitialized() {
-  if (isInitialized) return;
+async function ensureDatabaseInitialized(force = false) {
+  if (isInitialized && !force) return;
   const config = getDbConfig();
   let rootConn = null;
 
@@ -157,18 +157,43 @@ async function ensureDatabaseInitialized() {
         // Ignore if already exists
       }
 
-      // Ensure draft_content column exists in attempts table
+      // Ensure draft_content column exists in attempts table idempotently
       try {
-        await dbConn.query('ALTER TABLE attempts ADD COLUMN draft_content JSON NULL AFTER status');
+        const [col] = await dbConn.query(`
+          SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+          WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'attempts' AND COLUMN_NAME = 'draft_content'
+        `, [config.database]);
+        if (!col || col.length === 0) {
+          await dbConn.query('ALTER TABLE attempts ADD COLUMN draft_content JSON NULL AFTER status');
+        }
       } catch (alterErr) {
-        // Ignore duplicate column error
+        // Ignore duplicate column error if information_schema was not accessible
       }
 
-      // Ensure user_id column exists in attempts table
+      // Ensure user_id column exists in attempts table idempotently
       try {
-        await dbConn.query('ALTER TABLE attempts ADD COLUMN user_id VARCHAR(64) NULL AFTER learner_id');
+        const [col] = await dbConn.query(`
+          SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+          WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'attempts' AND COLUMN_NAME = 'user_id'
+        `, [config.database]);
+        if (!col || col.length === 0) {
+          await dbConn.query('ALTER TABLE attempts ADD COLUMN user_id VARCHAR(64) NULL AFTER learner_id');
+        }
       } catch (userColErr) {
-        // Ignore duplicate column error
+        // Ignore duplicate column error if information_schema was not accessible
+      }
+
+      // Ensure idx_attempts_user_id index exists on attempts table idempotently
+      try {
+        const [idx] = await dbConn.query(`
+          SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+          WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'attempts' AND INDEX_NAME = 'idx_attempts_user_id'
+        `, [config.database]);
+        if (!idx || idx.length === 0) {
+          await dbConn.query('CREATE INDEX idx_attempts_user_id ON attempts(user_id)');
+        }
+      } catch (userIndexErr) {
+        // Ignore duplicate index error if information_schema was not accessible
       }
     }
 

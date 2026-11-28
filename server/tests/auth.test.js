@@ -2,6 +2,7 @@ const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../src/index');
 const { getPool, closePool } = require('../src/database/db');
+const authService = require('../src/services/authService');
 
 describe('Backend Authentication & User-Specific Ownership', () => {
   const timestamp = Date.now();
@@ -403,5 +404,47 @@ describe('Backend Authentication & User-Specific Ownership', () => {
     } finally {
       server.close();
     }
+  });
+
+  it('should enforce production security by failing safely if JWT_SECRET is missing or default in production', () => {
+    const originalEnv = { ...process.env };
+    try {
+      process.env.NODE_ENV = 'production';
+
+      // 1. Missing secret
+      delete process.env.JWT_SECRET;
+      assert.throws(
+        () => authService.getJwtSecret(),
+        /FATAL: JWT_SECRET environment variable is missing/,
+        'Must fail with fatal configuration error when JWT_SECRET is unset in production'
+      );
+
+      // 2. Default/insecure placeholder secret
+      process.env.JWT_SECRET = 'design_forge_jwt_dev_secret_change_in_prod';
+      assert.throws(
+        () => authService.getJwtSecret(),
+        /FATAL: JWT_SECRET environment variable is missing, empty, or using an insecure default/,
+        'Must reject predictable fallback secret in production'
+      );
+
+      // 3. Valid production secret provided
+      process.env.JWT_SECRET = 'test_custom_secure_secret_for_production_verification_only';
+      const prodSecret = authService.getJwtSecret();
+      assert.equal(prodSecret, 'test_custom_secure_secret_for_production_verification_only');
+    } finally {
+      process.env = originalEnv;
+    }
+  });
+
+  it('should verify database migration idempotency on repeated startups without schema or data errors', async () => {
+    const { ensureDatabaseInitialized } = require('../src/database/db');
+    // Run migration multiple times to simulate multiple server restarts
+    await assert.doesNotReject(
+      async () => {
+        await ensureDatabaseInitialized(true);
+        await ensureDatabaseInitialized(true);
+      },
+      'Repeated database initialization must be completely idempotent and never fail'
+    );
   });
 });

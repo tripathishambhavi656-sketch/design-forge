@@ -61,7 +61,8 @@ CREATE TABLE IF NOT EXISTS attempts (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE CASCADE,
   INDEX idx_learner_attempts (learner_id, problem_id),
-  INDEX idx_attempt_status (status)
+  INDEX idx_attempt_status (status),
+  INDEX idx_attempts_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
