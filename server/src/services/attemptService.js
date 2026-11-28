@@ -25,7 +25,7 @@ class AttemptService {
    * @param {boolean} [params.forceNew=false]
    * @returns {Promise<Object>} The created or active attempt and problem summary
    */
-  async createAttempt({ problemIdOrSlug, learnerId = 'guest_learner', forceNew = false }) {
+  async createAttempt({ problemIdOrSlug, learnerId = 'guest_learner', userId = null, forceNew = false }) {
     if (!problemIdOrSlug || typeof problemIdOrSlug !== 'string') {
       throw new Error('Problem identifier is required.');
     }
@@ -37,6 +37,7 @@ class AttemptService {
 
     const canonicalProblemId = problem.id;
     const sanitizedLearnerId = (learnerId || 'guest_learner').trim();
+    const canonicalUserId = userId || (sanitizedLearnerId.startsWith('usr-') ? sanitizedLearnerId : null);
 
     // Check for existing active attempt (idempotency check) unless explicitly forced
     if (!forceNew) {
@@ -58,6 +59,7 @@ class AttemptService {
       id: `att-${crypto.randomUUID()}`,
       problemId: canonicalProblemId,
       learnerId: sanitizedLearnerId,
+      userId: canonicalUserId,
       attemptNumber,
       status: AttemptStatus.STARTED,
       draftContent: {
@@ -99,21 +101,40 @@ class AttemptService {
           );
         }
 
-        await pool.execute(
-          `INSERT INTO attempts (id, problem_id, learner_id, attempt_number, status, draft_content, started_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            newAttempt.id,
-            newAttempt.problemId,
-            newAttempt.learnerId,
-            newAttempt.attemptNumber,
-            newAttempt.status,
-            JSON.stringify(newAttempt.draftContent),
-            newAttempt.startedAt,
-            newAttempt.createdAt,
-            newAttempt.updatedAt
-          ]
-        );
+        try {
+          await pool.execute(
+            `INSERT INTO attempts (id, problem_id, learner_id, user_id, attempt_number, status, draft_content, started_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              newAttempt.id,
+              newAttempt.problemId,
+              newAttempt.learnerId,
+              newAttempt.userId,
+              newAttempt.attemptNumber,
+              newAttempt.status,
+              JSON.stringify(newAttempt.draftContent),
+              newAttempt.startedAt,
+              newAttempt.createdAt,
+              newAttempt.updatedAt
+            ]
+          );
+        } catch (insertColErr) {
+          await pool.execute(
+            `INSERT INTO attempts (id, problem_id, learner_id, attempt_number, status, draft_content, started_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              newAttempt.id,
+              newAttempt.problemId,
+              newAttempt.learnerId,
+              newAttempt.attemptNumber,
+              newAttempt.status,
+              JSON.stringify(newAttempt.draftContent),
+              newAttempt.startedAt,
+              newAttempt.createdAt,
+              newAttempt.updatedAt
+            ]
+          );
+        }
       }
     } catch (err) {
       console.warn('MySQL insert failed in createAttempt, operating in-memory:', err.message);
@@ -151,6 +172,7 @@ class AttemptService {
               id: row.id,
               problemId: row.problem_id,
               learnerId: row.learner_id,
+              userId: row.user_id || (row.learner_id && row.learner_id.startsWith('usr-') ? row.learner_id : null),
               attemptNumber: row.attempt_number,
               status: row.status,
               draftContent: typeof row.draft_content === 'string' ? JSON.parse(row.draft_content) : row.draft_content,
@@ -226,6 +248,7 @@ class AttemptService {
                 id: row.id,
                 problemId: row.problem_id,
                 learnerId: row.learner_id,
+                userId: row.user_id || (row.learner_id && row.learner_id.startsWith('usr-') ? row.learner_id : null),
                 attemptNumber: row.attempt_number,
                 status: row.status,
                 draftContent: typeof row.draft_content === 'string' ? JSON.parse(row.draft_content) : row.draft_content,

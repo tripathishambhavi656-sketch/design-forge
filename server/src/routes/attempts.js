@@ -2,13 +2,35 @@ const express = require('express');
 const router = express.Router();
 const attemptService = require('../services/attemptService');
 const submissionService = require('../services/submissionService');
+const { optionalAuth } = require('../middleware/auth');
+
+// Apply optional auth across all attempt routes to detect authenticated users
+router.use(optionalAuth);
 
 /**
  * Verifies access boundary between learners.
- * Permits access if attempt belongs to requester, or if both are guest_learner.
- * Blocks cross-tenant access if attempt is registered to another specific learnerId.
+ * Enforces strict user ownership for authenticated users,
+ * prevents guests from accessing user-owned attempts,
+ * and maintains guest-to-guest isolation.
  */
 function verifyLearnerAccess(attempt, req) {
+  // If request is authenticated, verify that attempt belongs to authenticated user
+  if (req.user) {
+    if (attempt.userId && attempt.userId !== req.user.id) {
+      return false;
+    }
+    if (attempt.learnerId && attempt.learnerId.startsWith('usr-') && attempt.learnerId !== req.user.id) {
+      return false;
+    }
+    return true;
+  }
+
+  // If attempt belongs to an authenticated user, reject unauthenticated guest requests
+  if ((attempt.userId && attempt.userId.startsWith('usr-')) || (attempt.learnerId && attempt.learnerId.startsWith('usr-'))) {
+    return false;
+  }
+
+  // Unauthenticated guest boundary check
   const reqLearner = req.headers['x-learner-id'] || req.query?.learnerId || req.body?.learnerId;
   if (reqLearner && attempt.learnerId && attempt.learnerId !== 'guest_learner' && reqLearner !== 'guest_learner') {
     if (attempt.learnerId !== reqLearner) {

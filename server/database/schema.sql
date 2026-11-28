@@ -10,6 +10,20 @@ CREATE DATABASE IF NOT EXISTS design_forge
 USE design_forge;
 
 -- ----------------------------------------------------------------------------
+-- 0. Users Table
+-- Stores registered user accounts with secure password hashes
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(191) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_user_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
 -- 1. Problems Table
 -- Stores curated Low-Level Design (LLD) practice problems
 -- ----------------------------------------------------------------------------
@@ -37,6 +51,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   id VARCHAR(64) PRIMARY KEY,
   problem_id VARCHAR(64) NOT NULL,
   learner_id VARCHAR(100) NOT NULL,
+  user_id VARCHAR(64) NULL,
   attempt_number INT NOT NULL DEFAULT 1,
   status ENUM('STARTED', 'IN_PROGRESS', 'SUBMITTED', 'EVALUATING', 'COMPLETED', 'ABANDONED') NOT NULL DEFAULT 'STARTED',
   draft_content JSON NULL,

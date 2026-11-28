@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const problemService = require('../services/problemService');
 const attemptService = require('../services/attemptService');
+const { optionalAuth } = require('../middleware/auth');
 
 /**
  * GET /api/problems
@@ -24,7 +25,7 @@ router.get('/', async (req, res, next) => {
  * GET /api/problems/:problemId/attempts
  * Retrieves attempt history for a specific problem and learner.
  */
-router.get('/:problemId/attempts', async (req, res, next) => {
+router.get('/:problemId/attempts', optionalAuth, async (req, res, next) => {
   try {
     const { problemId } = req.params;
     if (!problemId || problemId.trim().length === 0) {
@@ -42,7 +43,10 @@ router.get('/:problemId/attempts', async (req, res, next) => {
       });
     }
 
-    const learnerId = req.headers['x-learner-id'] || req.query.learnerId || 'guest_learner';
+    // Server-enforced identity: Authenticated user ID takes strict precedence
+    const learnerId = req.user
+      ? req.user.id
+      : (req.headers['x-learner-id'] || req.query.learnerId || 'guest_learner');
     const attempts = await attemptService.getAttemptsForProblem(problem.id, learnerId);
 
     res.status(200).json({
@@ -60,15 +64,20 @@ router.get('/:problemId/attempts', async (req, res, next) => {
  * Starts a new practice attempt (or retrieves existing active attempt) for a problem.
  * Supports forceNew=true to start a fresh iteration / retry.
  */
-router.post('/:problemId/attempts', async (req, res, next) => {
+router.post('/:problemId/attempts', optionalAuth, async (req, res, next) => {
   try {
     const { problemId } = req.params;
-    const learnerId = req.headers['x-learner-id'] || req.body?.learnerId || 'guest_learner';
+    // Server-enforced identity: Authenticated user ID takes strict precedence
+    const learnerId = req.user
+      ? req.user.id
+      : (req.headers['x-learner-id'] || req.body?.learnerId || 'guest_learner');
+    const userId = req.user ? req.user.id : null;
     const forceNew = req.body?.forceNew === true || req.query.forceNew === 'true';
 
     const result = await attemptService.createAttempt({
       problemIdOrSlug: problemId,
       learnerId,
+      userId,
       forceNew
     });
 

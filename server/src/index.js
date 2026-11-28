@@ -4,6 +4,7 @@ const dotenv = require('dotenv');
 const { testDbConnection } = require('./database/db');
 const problemsRouter = require('./routes/problems');
 const attemptsRouter = require('./routes/attempts');
+const authRouter = require('./routes/auth');
 
 // Load environment variables
 dotenv.config();
@@ -47,7 +48,8 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
-// Mount problem catalog and attempt routes
+// Mount problem catalog, attempt, and auth routes
+app.use('/api/auth', authRouter);
 app.use('/api/problems', problemsRouter);
 app.use('/api/attempts', attemptsRouter);
 

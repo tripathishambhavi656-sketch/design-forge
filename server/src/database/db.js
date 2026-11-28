@@ -140,10 +140,34 @@ async function ensureDatabaseInitialized() {
         }
       }
     } else {
+      // Ensure users table exists
+      try {
+        await dbConn.query(`
+          CREATE TABLE IF NOT EXISTS users (
+            id VARCHAR(64) PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            email VARCHAR(191) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_user_email (email)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+      } catch (userTableErr) {
+        // Ignore if already exists
+      }
+
       // Ensure draft_content column exists in attempts table
       try {
         await dbConn.query('ALTER TABLE attempts ADD COLUMN draft_content JSON NULL AFTER status');
       } catch (alterErr) {
+        // Ignore duplicate column error
+      }
+
+      // Ensure user_id column exists in attempts table
+      try {
+        await dbConn.query('ALTER TABLE attempts ADD COLUMN user_id VARCHAR(64) NULL AFTER learner_id');
+      } catch (userColErr) {
         // Ignore duplicate column error
       }
     }

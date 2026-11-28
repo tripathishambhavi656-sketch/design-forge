@@ -40,6 +40,7 @@ class Attempt {
     id,
     problemId,
     learnerId,
+    userId = null,
     attemptNumber = 1,
     status = AttemptStatus.STARTED,
     draftContent = null,
@@ -51,6 +52,7 @@ class Attempt {
     this.id = id;
     this.problemId = problemId;
     this.learnerId = learnerId;
+    this.userId = userId || (learnerId && learnerId.startsWith('usr-') ? learnerId : null);
     this.attemptNumber = attemptNumber;
     this.status = status;
     this.draftContent = draftContent;
@@ -147,6 +149,7 @@ class Attempt {
       id: this.id,
       problemId: this.problemId,
       learnerId: this.learnerId,
+      userId: this.userId || null,
       attemptNumber: this.attemptNumber,
       status: this.status,
       draftContent: this.draftContent || null,
